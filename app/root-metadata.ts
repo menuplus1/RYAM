@@ -1,0 +1,26 @@
+import type { Metadata, Viewport } from "next";
+
+export const rootMetadata: Metadata = {
+  title: { default: "مجموعة الريام | Al Riam Group", template: "%s | Al Riam Group" },
+  description: "خبرات متخصصة في البناء والتصميم والتقنية والخدمات تحت رؤية واحدة.",
+  applicationName: "Al Riam Group",
+  authors: [{ name: "Al Riam Group" }],
+  creator: "Al Riam Group",
+  publisher: "Al Riam Group",
+  formatDetection: { email: false, address: false, telephone: false },
+  icons: {
+    icon: [
+      { url: "/brand/favicon.svg", type: "image/svg+xml" },
+      { url: "/brand/favicon-32.png", type: "image/png", sizes: "32x32" },
+    ],
+    shortcut: "/brand/favicon.ico",
+    apple: [{ url: "/brand/favicon-192.png", sizes: "192x192", type: "image/png" }],
+  },
+};
+
+export const rootViewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#0B1B24",
+  colorScheme: "dark",
+};

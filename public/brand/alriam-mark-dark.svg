@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Al Riam Group">
+  <g shape-rendering="geometricPrecision">
+    <path fill="#F4F1EB" d="M78 166 248 62v82l-102 62-68-38Z"/>
+    <path fill="#C78655" d="m264 62 170 104-68 40-102-62V62Z"/>
+    <path fill="#C78655" d="m78 184 68 38v128l-68-38V184Z"/>
+    <path fill="#F4F1EB" d="m434 184-68 38v38l-22 22-46 20 68 40 68-40V184Z"/>
+    <path fill="#C78655" d="m434 320-68 40-48-28 48 58 68-40v-30Z"/>
+    <path fill="#F4F1EB" d="m288 306 84 88-60 36-94-120 70-4Z"/>
+  </g>
+</svg>
