@@ -1,16 +1,30 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
+  AnimatePresence,
+  MotionConfig,
+  motion,
+  useDragControls,
+  useMotionValueEvent,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from "motion/react";
+import {
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   AtSign,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Clipboard,
   Languages,
   MessageCircle,
   Music2,
+  Pause,
   Play,
   ShieldCheck,
   Sparkles,
@@ -30,6 +44,13 @@ import {
   ui,
 } from "./site-data";
 
+const easePremium = [0.22, 1, 0.36, 1] as const;
+const motionTokens = {
+  reveal: { duration: 0.66, ease: easePremium },
+  panel: { type: "spring" as const, stiffness: 360, damping: 40, mass: 0.9 },
+  micro: { type: "spring" as const, stiffness: 500, damping: 38, mass: 0.45 },
+};
+
 const initialDraft: RequestDraft = {
   needId: "",
   companyId: "",
@@ -40,11 +61,13 @@ const initialDraft: RequestDraft = {
   contactTime: "",
 };
 
-function BrandMark({ large = false }: { large?: boolean }) {
+type RequestFocusTarget = "heading" | "need" | "company" | "service";
+
+function BrandMark({ large = false, onLight = false }: { large?: boolean; onLight?: boolean }) {
   return (
     <img
       className={`brand-mark-image${large ? " brand-mark-large" : ""}`}
-      src="/brand/alriam-mark-dark.webp"
+      src={onLight ? "/brand/alriam-mark.webp" : "/brand/alriam-mark-dark.webp"}
       alt=""
       aria-hidden="true"
     />
@@ -69,19 +92,45 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
   const reducedMotion = useReducedMotion();
   const [activeCompany, setActiveCompany] = useState<CompanyProfile | null>(null);
   const [draft, setDraft] = useState<RequestDraft>(initialDraft);
+  const [formStep, setFormStep] = useState(0);
   const [formError, setFormError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [railPaused, setRailPaused] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
+
+  const sheetDragControls = useDragControls();
+  const pageContentRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const detailsSheetRef = useRef<HTMLElement>(null);
   const lastTriggerRef = useRef<HTMLElement | null>(null);
-  const needSelectRef = useRef<HTMLSelectElement>(null);
+  const journeyRef = useRef<HTMLElement>(null);
+  const requestStepHeadingRef = useRef<HTMLHeadingElement>(null);
+  const pendingRequestFocusRef = useRef<RequestFocusTarget | null>(null);
+  const firstNeedRef = useRef<HTMLButtonElement>(null);
+  const firstCompanyRef = useRef<HTMLButtonElement>(null);
+  const firstServiceRef = useRef<HTMLButtonElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const cityInputRef = useRef<HTMLInputElement>(null);
   const detailsInputRef = useRef<HTMLTextAreaElement>(null);
 
+  const { scrollY, scrollYProgress } = useScroll();
+  const smoothPageProgress = useSpring(scrollYProgress, { stiffness: 120, damping: 28, mass: 0.35 });
+  const heroCopyY = useTransform(scrollY, [0, 760], [0, -26]);
+  const heroVisualY = useTransform(scrollY, [0, 760], [0, -44]);
+  const { scrollYProgress: journeyScrollProgress } = useScroll({
+    target: journeyRef,
+    offset: ["start 78%", "end 38%"],
+  });
+  const smoothJourneyProgress = useSpring(journeyScrollProgress, { stiffness: 105, damping: 28, mass: 0.45 });
+
+  useMotionValueEvent(scrollY, "change", (latest) => {
+    const next = latest > 72;
+    setIsScrolled((current) => (current === next ? current : next));
+  });
+
   useEffect(() => {
-    const media = window.matchMedia("(max-width: 720px)");
+    const media = window.matchMedia("(max-width: 640px)");
     const update = () => setIsMobile(media.matches);
     update();
     media.addEventListener("change", update);
@@ -91,8 +140,12 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
   useEffect(() => {
     if (!activeCompany) return;
     const previousOverflow = document.body.style.overflow;
+    const pageContent = pageContentRef.current;
     document.body.style.overflow = "hidden";
-    window.setTimeout(() => closeButtonRef.current?.focus(), 30);
+    pageContent?.setAttribute("inert", "");
+    pageContent?.setAttribute("aria-hidden", "true");
+    const focusTimer = window.setTimeout(() => closeButtonRef.current?.focus(), 40);
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setActiveCompany(null);
@@ -102,9 +155,9 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
 
       const focusable = Array.from(
         detailsSheetRef.current?.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
         ) ?? [],
-      );
+      ).filter((element) => element.getClientRects().length > 0);
       if (focusable.length === 0) return;
 
       const first = focusable[0];
@@ -118,9 +171,13 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
         first.focus();
       }
     };
+
     window.addEventListener("keydown", onKeyDown);
     return () => {
+      window.clearTimeout(focusTimer);
       document.body.style.overflow = previousOverflow;
+      pageContent?.removeAttribute("inert");
+      pageContent?.removeAttribute("aria-hidden");
       window.removeEventListener("keydown", onKeyDown);
       lastTriggerRef.current?.focus();
     };
@@ -130,8 +187,46 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
     () => companies.find((company) => company.id === draft.companyId),
     [draft.companyId],
   );
-
+  const suggestedCompany = useMemo(() => {
+    const need = requestNeeds.find((item) => item.id === draft.needId);
+    return need?.companyId && need.companyId !== "unsure" ? companyById(need.companyId) : null;
+  }, [draft.needId]);
   const serviceOptions = selectedCompany?.services[locale] ?? [];
+  const stepLabels = [copy.stepNeed, copy.stepCompany, copy.stepService, copy.stepDetails];
+
+  const focusRequestTarget = (target: RequestFocusTarget) => {
+    const targetElement = target === "heading"
+      ? requestStepHeadingRef.current
+      : target === "need"
+        ? firstNeedRef.current
+        : target === "company"
+          ? firstCompanyRef.current
+          : firstServiceRef.current;
+    targetElement?.focus({ preventScroll: true });
+  };
+
+  const goToRequestStep = (nextStep: number, focusTarget: RequestFocusTarget = "heading") => {
+    const safeStep = Math.max(0, Math.min(nextStep, 3));
+    pendingRequestFocusRef.current = focusTarget;
+    if (safeStep === formStep) {
+      window.requestAnimationFrame(() => {
+        focusRequestTarget(focusTarget);
+        pendingRequestFocusRef.current = null;
+      });
+      return;
+    }
+    setFormStep(safeStep);
+  };
+
+  const handleRequestStepExitComplete = () => {
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      const target = pendingRequestFocusRef.current;
+      const heading = requestStepHeadingRef.current;
+      if (!target || !heading || heading.textContent !== stepLabels[formStep]) return;
+      focusRequestTarget(target);
+      pendingRequestFocusRef.current = null;
+    }));
+  };
 
   const switchLanguage = () => {
     const target = isArabic ? "/en" : "/";
@@ -143,64 +238,116 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
     setActiveCompany(company);
   };
 
+  const scrollToRequest = () => {
+    window.setTimeout(
+      () => document.querySelector("#request")?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" }),
+      80,
+    );
+  };
+
   const prefillCompanyRequest = (companyId: CompanyId) => {
-    const company = companyById(companyId);
     const matchingNeed = requestNeeds.find((need) => need.companyId === companyId);
     setDraft((current) => ({
       ...current,
       needId: matchingNeed?.id ?? current.needId,
       companyId,
-      service: company.services[locale][0],
+      service: "",
     }));
+    goToRequestStep(2);
+    setFormError("");
+    lastTriggerRef.current = null;
     setActiveCompany(null);
-    window.setTimeout(() => document.querySelector("#request")?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" }), 80);
+    scrollToRequest();
   };
 
   const chooseNeed = (needId: string) => {
     const need = requestNeeds.find((item) => item.id === needId);
     const nextCompanyId = need?.companyId ?? "";
-    const company = nextCompanyId !== "" && nextCompanyId !== "unsure" ? companyById(nextCompanyId) : null;
-    setDraft((current) => ({
-      ...current,
-      needId,
-      companyId: nextCompanyId,
-      service: company?.services[locale][0] ?? "",
-    }));
+    setDraft((current) => ({ ...current, needId, companyId: nextCompanyId, service: "" }));
     setFormError("");
   };
 
   const chooseCompany = (companyId: RequestDraft["companyId"]) => {
-    const company = companyId !== "" && companyId !== "unsure" ? companyById(companyId) : null;
-    const matchingNeed = requestNeeds.find((need) => need.companyId === companyId);
     setDraft((current) => ({
       ...current,
       companyId,
-      needId: matchingNeed?.id ?? current.needId,
-      service: company?.services[locale][0] ?? "",
+      service: "",
     }));
+    setFormError("");
   };
 
-  const isDraftValid = Boolean(draft.needId && draft.name.trim() && draft.city.trim() && draft.details.trim());
-
-  const validateDraft = () => {
-    if (!isDraftValid) {
-      setFormError(copy.required);
-      const invalidTarget = !draft.needId
-        ? needSelectRef.current
-        : !draft.name.trim()
-          ? nameInputRef.current
-          : !draft.city.trim()
-            ? cityInputRef.current
-            : detailsInputRef.current;
-      window.requestAnimationFrame(() => invalidTarget?.focus());
-      return false;
+  const advanceRequest = () => {
+    if (formStep === 0 && !draft.needId) {
+      setFormError(copy.chooseNeed);
+      firstNeedRef.current?.focus();
+      return;
+    }
+    if (formStep === 1 && !draft.companyId) {
+      setFormError(copy.chooseCompany);
+      firstCompanyRef.current?.focus();
+      return;
+    }
+    if (formStep === 2 && selectedCompany && !draft.service) {
+      setFormError(copy.chooseService);
+      firstServiceRef.current?.focus();
+      return;
     }
     setFormError("");
-    return true;
+    goToRequestStep(formStep + 1);
+  };
+
+  const retreatRequest = () => {
+    setFormError("");
+    goToRequestStep(formStep - 1);
+  };
+
+  const isDraftValid = Boolean(
+    draft.needId
+      && draft.companyId
+      && (!selectedCompany || draft.service)
+      && draft.name.trim()
+      && draft.city.trim()
+      && draft.details.trim(),
+  );
+
+  const validateDraft = () => {
+    if (isDraftValid) {
+      setFormError("");
+      return true;
+    }
+
+    if (!draft.needId) {
+      goToRequestStep(0, "need");
+      setFormError(copy.chooseNeed);
+      return false;
+    }
+    if (!draft.companyId) {
+      goToRequestStep(1, "company");
+      setFormError(copy.chooseCompany);
+      return false;
+    }
+    if (selectedCompany && !draft.service) {
+      goToRequestStep(2, "service");
+      setFormError(copy.chooseService);
+      return false;
+    }
+
+    setFormError(copy.required);
+    const invalidTarget = !draft.name.trim()
+      ? nameInputRef.current
+      : !draft.city.trim()
+        ? cityInputRef.current
+        : detailsInputRef.current;
+    window.requestAnimationFrame(() => invalidTarget?.focus());
+    return false;
   };
 
   const submitRequest = (event: FormEvent) => {
     event.preventDefault();
+    if (formStep < 3) {
+      advanceRequest();
+      return;
+    }
     if (!validateDraft()) return;
     window.open(buildWhatsAppUrl(locale, draft), "_blank", "noopener,noreferrer");
   };
@@ -224,298 +371,341 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
     window.setTimeout(() => setCopied(false), 2200);
   };
 
-  const arrow = isArabic ? <ArrowLeft size={17} aria-hidden="true" /> : <ArrowRight size={17} aria-hidden="true" />;
+  const arrow = isArabic
+    ? <ArrowLeft size={18} aria-hidden="true" />
+    : <ArrowRight size={18} aria-hidden="true" />;
+  const nextArrow = isArabic
+    ? <ChevronLeft size={18} aria-hidden="true" />
+    : <ChevronRight size={18} aria-hidden="true" />;
+  const backArrow = isArabic
+    ? <ChevronRight size={18} aria-hidden="true" />
+    : <ChevronLeft size={18} aria-hidden="true" />;
 
   return (
-    <div className={`site-shell locale-${locale}`} dir={isArabic ? "rtl" : "ltr"} lang={locale}>
-      <a className="skip-link" href="#content">{isArabic ? "تخطَّ إلى المحتوى" : "Skip to content"}</a>
+    <MotionConfig reducedMotion="user">
+      <div className={`site-shell locale-${locale}`} dir={isArabic ? "rtl" : "ltr"} lang={locale}>
+        <div ref={pageContentRef} className="page-content">
+        <motion.div
+          className="page-progress"
+          style={{
+            scaleX: reducedMotion ? 1 : smoothPageProgress,
+            transformOrigin: isArabic ? "right center" : "left center",
+          }}
+          aria-hidden="true"
+        />
+        <a className="skip-link" href="#content">{isArabic ? "تخطَّ إلى المحتوى" : "Skip to content"}</a>
 
-      <header className="site-header">
-        <a className="brand-lockup" href="#top" aria-label={isArabic ? "مجموعة الريام — الرئيسية" : "Al Riam Group — home"}>
-          <img className="brand-lockup-image" src="/brand/alriam-lockup-dark.webp" alt={isArabic ? "مجموعة الريام — Al Riam Group" : "Al Riam Group — مجموعة الريام"} />
-        </a>
-        <nav aria-label={isArabic ? "التنقل الرئيسي" : "Primary navigation"}>
-          <a href="#journey">{copy.nav.journey}</a>
-          <a href="#companies">{copy.nav.companies}</a>
-          <a href="#about">{copy.nav.about}</a>
-        </nav>
-        <div className="header-actions">
-          <button className="language-button" type="button" onClick={switchLanguage} aria-label={isArabic ? "عرض الموقع بالإنجليزية" : "View the site in Arabic"}>
-            <Languages size={17} aria-hidden="true" />
-            <span>{isArabic ? "EN" : "عربي"}</span>
-          </button>
-          <a className="header-cta" href="#request">{copy.nav.request}</a>
-        </div>
-      </header>
-
-      <main id="content" tabIndex={-1}>
-        <section className="hero section-wrap" id="top">
-          <motion.div
-            className="hero-copy"
-            initial={reducedMotion ? false : { opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ type: "spring", bounce: 0, duration: 0.55 }}
-          >
-            <p className="eyebrow"><span />{copy.heroEyebrow}</p>
-            <h1><span>{copy.heroTitleA}</span><span className="accent-line">{copy.heroTitleB}</span></h1>
-            <p className="hero-lede">{copy.heroBody}</p>
-            <div className="hero-actions">
-              <a className="primary-button" href="#request"><MessageCircle size={18} aria-hidden="true" />{copy.primaryCta}</a>
-              <a className="text-link" href="#companies">{copy.secondaryCta}{arrow}</a>
-            </div>
-            <div className="hero-proof">
-              <span><strong>06</strong>{isArabic ? "شركات متخصصة" : "Specialist companies"}</span>
-              <span><strong>01</strong>{isArabic ? "نقطة تواصل" : "Point of contact"}</span>
-              <span><strong>IQ</strong>{isArabic ? "خبرة محلية" : "Local expertise"}</span>
-            </div>
-          </motion.div>
-
-          <motion.div
-            className="hero-art"
-            initial={reducedMotion ? false : { opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ type: "spring", bounce: 0, duration: 0.65, delay: 0.08 }}
-            aria-label={isArabic ? "رمز مجموعة الريام" : "Al Riam Group mark"}
-          >
-            <div className="mark-stage">
-              <span className="stage-label">AL RIAM / 2026</span>
-              <div className="mark-orbit" aria-hidden="true">
-                {companies.map((company) => <span key={company.id} style={{ "--orbit-accent": company.accent } as CSSProperties} />)}
-              </div>
-              <BrandMark large />
-              <span className="stage-caption">FOUNDATIONS → DETAILS</span>
-              <p>{copy.promise}</p>
-            </div>
-          </motion.div>
-        </section>
-
-        <section className="journey-section section-wrap" id="journey">
-          <div className="section-heading split-heading">
-            <div>
-              <p className="eyebrow"><span />{copy.journeyEyebrow}</p>
-              <h2>{copy.journeyTitle}</h2>
-            </div>
-            <p>{copy.journeyBody}</p>
+        <motion.header
+          className={`site-header${isScrolled ? " header-scrolled" : ""}`}
+          initial={reducedMotion ? false : { opacity: 0, y: -14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: .48, ease: easePremium }}
+        >
+          <a className="brand-lockup" href="#top" aria-label={isArabic ? "مجموعة الريام — الرئيسية" : "Al Riam Group — home"}>
+            <img className="brand-lockup-image" src="/brand/alriam-lockup-dark.webp" alt={isArabic ? "مجموعة الريام — Al Riam Group" : "Al Riam Group — مجموعة الريام"} />
+          </a>
+          <nav aria-label={isArabic ? "التنقل الرئيسي" : "Primary navigation"}>
+            <a href="#journey">{copy.nav.journey}</a>
+            <a href="#companies">{copy.nav.companies}</a>
+            <a href="#about">{copy.nav.about}</a>
+          </nav>
+          <div className="header-actions">
+            <button className="language-button" type="button" onClick={switchLanguage} aria-label={isArabic ? "عرض الموقع بالإنجليزية" : "View the site in Arabic"}>
+              <Languages size={17} aria-hidden="true" />
+              <span>{isArabic ? "EN" : "عربي"}</span>
+            </button>
+            <a className="header-cta" href="#request"><span>{copy.nav.request}</span>{arrow}</a>
           </div>
-          <div className="journey-track">
-            {journey.map((step, index) => (
-              <motion.article
-                className="journey-step"
-                key={step.number}
-                initial={reducedMotion ? false : { opacity: 0, y: 18 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.35 }}
-                transition={{ type: "spring", bounce: 0, duration: 0.42, delay: index * 0.04 }}
-              >
-                <span className="journey-number">{step.number}</span>
-                <div className="journey-node" aria-hidden="true"><span /></div>
-                <h3>{step.title[locale]}</h3>
-                <p>{step.detail[locale]}</p>
-                <small>{step.companyIds.map((id) => companyById(id).name[locale]).join(" · ")}</small>
-              </motion.article>
-            ))}
-          </div>
-        </section>
+        </motion.header>
 
-        <section className="companies-section" id="companies">
-          <div className="section-wrap">
-            <div className="section-heading split-heading">
-              <div>
-                <p className="eyebrow"><span />{copy.companiesEyebrow}</p>
-                <h2>{copy.companiesTitle}</h2>
+        <main id="content" tabIndex={-1}>
+          <section className="hero section-wrap" id="top">
+            <motion.div className="hero-copy" style={reducedMotion ? undefined : { y: heroCopyY }}>
+              <motion.p className="eyebrow" initial={reducedMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ ...motionTokens.reveal, delay: .08 }}>
+                <span />{copy.heroEyebrow}
+              </motion.p>
+              <h1>
+                <span className="hero-line-mask"><motion.span initial={reducedMotion ? false : { y: "110%" }} animate={{ y: "0%" }} transition={{ ...motionTokens.reveal, delay: .12 }}>{copy.heroTitleA}</motion.span></span>
+                <span className="hero-line-mask accent-line"><motion.span initial={reducedMotion ? false : { y: "110%" }} animate={{ y: "0%" }} transition={{ ...motionTokens.reveal, delay: .2 }}>{copy.heroTitleB}</motion.span></span>
+              </h1>
+              <motion.p className="hero-lede" initial={reducedMotion ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ ...motionTokens.reveal, delay: .28 }}>{copy.heroBody}</motion.p>
+              <motion.div className="hero-actions" initial={reducedMotion ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ ...motionTokens.reveal, delay: .34 }}>
+                <a className="primary-button" href="#request"><span>{copy.primaryCta}</span>{arrow}</a>
+                <a className="text-link" href="#companies">{copy.secondaryCta}<ArrowDown size={17} aria-hidden="true" /></a>
+              </motion.div>
+              <motion.div className="hero-proof" initial={reducedMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .7, delay: .42 }}>
+                <span><strong>06</strong>{isArabic ? "شركات متخصصة" : "Specialist companies"}</span>
+                <span><strong>05</strong>{isArabic ? "مراحل مترابطة" : "Connected stages"}</span>
+                <span><strong>01</strong>{isArabic ? "نقطة تواصل" : "Point of contact"}</span>
+              </motion.div>
+            </motion.div>
+
+            <motion.div className="hero-art hero-gallery" style={reducedMotion ? undefined : { y: heroVisualY }} aria-label={isArabic ? "نماذج من خبرات شركات مجموعة الريام" : "A selection of Al Riam Group expertise"}>
+              <div className="hero-gallery-frame">
+                <motion.figure className="hero-shot hero-shot-a" initial={reducedMotion ? false : { clipPath: "inset(100% 0 0 0)" }} animate={{ clipPath: "inset(0% 0 0 0)" }} transition={{ duration: .78, delay: .12, ease: easePremium }}>
+                  <img src="/companies/sama-cover.webp" alt="" aria-hidden="true" />
+                  <figcaption>{companies[0].name[locale]}<small>{companies[0].descriptor[locale]}</small></figcaption>
+                </motion.figure>
+                <motion.figure className="hero-shot hero-shot-b" initial={reducedMotion ? false : { clipPath: "inset(0 0 100% 0)" }} animate={{ clipPath: "inset(0 0 0% 0)" }} transition={{ duration: .72, delay: .22, ease: easePremium }}>
+                  <img src="/companies/hood-cover.webp" alt="" aria-hidden="true" />
+                  <figcaption>{companies[2].name[locale]}<small>{companies[2].descriptor[locale]}</small></figcaption>
+                </motion.figure>
+                <motion.figure className="hero-shot hero-shot-c" initial={reducedMotion ? false : { clipPath: "inset(0 100% 0 0)" }} animate={{ clipPath: "inset(0 0% 0 0)" }} transition={{ duration: .72, delay: .3, ease: easePremium }}>
+                  <img src="/companies/leaf-cover.webp" alt="" aria-hidden="true" />
+                  <figcaption>{companies[5].name[locale]}<small>{companies[5].descriptor[locale]}</small></figcaption>
+                </motion.figure>
+                <motion.div className="hero-gallery-seal" initial={reducedMotion ? false : { opacity: 0, scale: .9 }} animate={{ opacity: 1, scale: 1 }} transition={{ ...motionTokens.panel, delay: .4 }}><BrandMark /><span>{copy.promise}</span></motion.div>
+                <div className="hero-gallery-count"><strong>06</strong><small>{isArabic ? "خبرات مترابطة" : "Connected disciplines"}</small></div>
               </div>
-              <p>{copy.companiesBody}</p>
-            </div>
+            </motion.div>
 
-            <div className="company-grid">
-              {companies.map((company, index) => (
-                <motion.button
-                  type="button"
-                  className="company-card"
-                  style={{ "--company-accent": company.accent } as CSSProperties}
-                  key={company.id}
-                  onClick={(event) => openCompany(company, event.currentTarget)}
-                  aria-haspopup="dialog"
-                  aria-label={`${copy.explore}: ${company.legalName[locale]}`}
-                  whileHover={reducedMotion ? undefined : { y: -5 }}
-                  whileTap={reducedMotion ? undefined : { scale: 0.985 }}
-                  transition={{ type: "spring", bounce: 0, duration: 0.36 }}
-                >
-                  <span className="company-image">
-                    <img src={company.cover} alt={company.imageAlt[locale]} loading={index < 2 ? "eager" : "lazy"} />
-                    <span className="company-image-shade" />
-                    <span className={`company-logo company-logo-${company.logoTone}`}>
-                      <img src={company.logo} alt={`${company.legalName[locale]} logo`} loading="lazy" />
-                    </span>
-                    <span className="company-index">{company.index}</span>
-                  </span>
-                  <span className="company-card-body">
-                    <span className="company-stage">{company.stage[locale]}</span>
-                    <strong>{company.legalName[locale]}</strong>
-                    <span>{company.summary[locale]}</span>
-                    <span className="company-card-footer"><span>{company.descriptor[locale]}</span>{arrow}</span>
-                  </span>
-                </motion.button>
+            <a className="hero-scroll" href="#statement" aria-label={isArabic ? "تابع لاكتشاف المجموعة" : "Continue to discover the group"}><span />{isArabic ? "تابع الرحلة" : "Continue"}</a>
+          </section>
+
+          <section className={`expertise-rail${railPaused ? " rail-paused" : ""}`} aria-label={isArabic ? "شركات مجموعة الريام" : "Al Riam Group companies"}>
+            <button
+              className="rail-control"
+              type="button"
+              aria-pressed={railPaused}
+              onClick={() => setRailPaused((current) => !current)}
+            >
+              {railPaused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
+              <span>{railPaused ? (isArabic ? "تشغيل الحركة" : "Play motion") : (isArabic ? "إيقاف الحركة" : "Pause motion")}</span>
+            </button>
+            <div className="rail-track">
+              {[0, 1].map((group) => (
+                <div className="rail-group" aria-hidden={group === 1} key={group}>
+                  {companies.map((company) => <span key={`${group}-${company.id}`}>{company.legalName[locale]}<i /></span>)}
+                </div>
               ))}
             </div>
-          </div>
-        </section>
+          </section>
 
-        <section className="about-section section-wrap" id="about">
-          <div className="about-copy">
-            <p className="eyebrow"><span />{copy.aboutEyebrow}</p>
-            <h2>{copy.aboutTitle}</h2>
-            <p>{copy.aboutBody}</p>
-          </div>
-          <div className="values-grid">
-            {copy.values.map((value, index) => (
-              <article key={value.title}>
-                <span>{index === 0 ? <Sparkles size={20} /> : index === 1 ? <MessageCircle size={20} /> : <ShieldCheck size={20} />}</span>
-                <h3>{value.title}</h3>
-                <p>{value.body}</p>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <section className="request-section" id="request">
-          <div className="section-wrap request-layout">
-            <div className="request-intro">
-              <p className="eyebrow"><span />{copy.requestEyebrow}</p>
-              <h2>{copy.requestTitle}</h2>
-              <p>{copy.requestBody}</p>
-              <div className="request-number" dir="ltr">
-                <MessageCircle size={20} aria-hidden="true" />
-                <span><small>{copy.whatsappLabel}</small>+964 770 006 7663</span>
-              </div>
-              <p className="privacy-note"><ShieldCheck size={15} aria-hidden="true" />{copy.privacy}</p>
+          <section className="institutional-intro section-wrap" id="statement">
+            <motion.div className="intro-statement" initial={reducedMotion ? false : { opacity: 0, y: 26 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: .35 }} transition={motionTokens.reveal}>
+              <p className="section-index">01 — {isArabic ? "منظومة الريام" : "The Al Riam ecosystem"}</p>
+              <h2>{isArabic ? "تخصصات مختلفة تعمل كمنظومة واحدة، من أول قرار إلى آخر تفصيل." : "Different disciplines working as one system—from the first decision to the final detail."}</h2>
+            </motion.div>
+            <div className="intro-facts">
+              {[
+                ["06", isArabic ? "شركات متخصصة" : "Specialist companies"],
+                ["05", isArabic ? "مراحل للمكان" : "Stages of a space"],
+                ["01", isArabic ? "مسار طلب واضح" : "Clear request journey"],
+              ].map(([number, label], index) => (
+                <motion.div key={label} initial={reducedMotion ? false : { opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ ...motionTokens.reveal, delay: index * .07 }}>
+                  <strong>{number}</strong><span>{label}</span>
+                </motion.div>
+              ))}
             </div>
+          </section>
 
-            <form className="request-form" onSubmit={submitRequest} noValidate>
-              <fieldset>
-                <legend>{copy.stepNeed}</legend>
-                <label htmlFor="need">{copy.chooseNeed}</label>
-                <select
-                  ref={needSelectRef}
-                  id="need"
-                  value={draft.needId}
-                  onChange={(event) => chooseNeed(event.target.value)}
-                  required
-                  aria-invalid={Boolean(formError && !draft.needId)}
-                  aria-describedby={formError ? "request-error" : undefined}
-                >
-                  <option value="" disabled>{copy.chooseNeed}</option>
-                  {requestNeeds.map((need) => <option value={need.id} key={need.id}>{need.label[locale]}</option>)}
-                </select>
-              </fieldset>
+          <section className="journey-section" id="journey" ref={journeyRef}>
+            <div className="section-wrap">
+              <div className="section-heading split-heading">
+                <div><p className="eyebrow"><span />{copy.journeyEyebrow}</p><h2>{copy.journeyTitle}</h2></div>
+                <p>{copy.journeyBody}</p>
+              </div>
+              <div className="journey-track">
+                <div className="journey-line" aria-hidden="true"><motion.span style={{ scaleX: reducedMotion ? 1 : smoothJourneyProgress, transformOrigin: isArabic ? "right center" : "left center" }} /></div>
+                {journey.map((step, index) => (
+                  <motion.article className="journey-step" key={step.number} initial={reducedMotion ? false : { opacity: 0, y: 22 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: .55 }} transition={{ ...motionTokens.reveal, delay: index * .055 }}>
+                    <div className="journey-node"><span>{step.number}</span></div>
+                    <p className="journey-companies">{step.companyIds.map((id) => companyById(id).name[locale]).join(" · ")}</p>
+                    <h3>{step.title[locale]}</h3>
+                    <p>{step.detail[locale]}</p>
+                  </motion.article>
+                ))}
+              </div>
+            </div>
+          </section>
 
-              <div className="form-pair">
-                <fieldset>
-                  <legend>{copy.stepCompany}</legend>
-                  <label htmlFor="company">{copy.chooseCompany}</label>
-                  <select id="company" value={draft.companyId} onChange={(event) => chooseCompany(event.target.value as RequestDraft["companyId"])}>
-                    <option value="" disabled>{copy.chooseCompany}</option>
-                    <option value="unsure">{copy.unsureCompany}</option>
-                    {companies.map((company) => <option value={company.id} key={company.id}>{company.legalName[locale]}</option>)}
-                  </select>
-                </fieldset>
-                <fieldset>
-                  <legend>{copy.stepService}</legend>
-                  <label htmlFor="service">{copy.chooseService}</label>
-                  <select
-                    id="service"
-                    value={draft.service}
-                    onChange={(event) => setDraft((current) => ({ ...current, service: event.target.value }))}
-                    disabled={!selectedCompany}
+          <section className="companies-section" id="companies">
+            <div className="section-wrap">
+              <div className="section-heading split-heading companies-heading">
+                <div><p className="eyebrow"><span />{copy.companiesEyebrow}</p><h2>{copy.companiesTitle}</h2></div>
+                <p>{copy.companiesBody}</p>
+              </div>
+
+              <div className="company-chapters">
+                {companies.map((company, index) => (
+                  <motion.article
+                    className={`company-chapter${index % 2 ? " is-reversed" : ""}`}
+                    style={{ "--company-accent": company.accent } as CSSProperties}
+                    key={company.id}
+                    initial={reducedMotion ? false : { opacity: 0, y: 34 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: .16 }}
+                    transition={motionTokens.reveal}
                   >
-                    <option value="">{selectedCompany ? copy.chooseService : copy.unsureCompany}</option>
-                    {serviceOptions.map((service) => <option value={service} key={service}>{service}</option>)}
-                  </select>
-                </fieldset>
+                    <motion.div className="chapter-media" whileHover={reducedMotion ? undefined : { y: -5 }} transition={motionTokens.micro}>
+                      <img src={company.cover} alt={company.imageAlt[locale]} loading={index < 2 ? "eager" : "lazy"} />
+                      <span className="chapter-media-overlay" />
+                      <span className={`chapter-logo company-logo-${company.logoTone}`}><img src={company.logo} alt={`${company.legalName[locale]} logo`} loading="lazy" /></span>
+                      <span className="chapter-stage">{company.stage[locale]}</span>
+                    </motion.div>
+                    <div className="chapter-copy">
+                      <p className="chapter-index"><span>{company.index}</span> / 06</p>
+                      <p className="chapter-descriptor">{company.descriptor[locale]}</p>
+                      <h3>{company.legalName[locale]}</h3>
+                      <p className="chapter-summary">{company.summary[locale]}</p>
+                      <ul>{company.services[locale].slice(0, 3).map((service) => <li key={service}><span />{service}</li>)}</ul>
+                      <div className="chapter-actions">
+                        <motion.button type="button" className="chapter-primary" onClick={(event) => openCompany(company, event.currentTarget)} aria-haspopup="dialog" whileTap={reducedMotion ? undefined : { scale: .985 }} transition={motionTokens.micro}>{copy.explore}{arrow}</motion.button>
+                        <button type="button" className="chapter-request" onClick={() => prefillCompanyRequest(company.id)}>{copy.requestCompany}</button>
+                      </div>
+                    </div>
+                  </motion.article>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          <section className="about-section" id="about">
+            <div className="section-wrap about-layout">
+              <motion.div className="about-copy" initial={reducedMotion ? false : { opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: .35 }} transition={motionTokens.reveal}>
+                <p className="eyebrow"><span />{copy.aboutEyebrow}</p>
+                <h2>{copy.aboutTitle}</h2>
+                <p>{copy.aboutBody}</p>
+              </motion.div>
+              <div className="about-signature" aria-hidden="true"><span>06</span><BrandMark large /><small>{copy.promise}</small></div>
+              <div className="values-grid">
+                {copy.values.map((value, index) => (
+                  <motion.article key={value.title} initial={reducedMotion ? false : { opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ ...motionTokens.reveal, delay: index * .07 }}>
+                    <span>{index === 0 ? <Sparkles size={19} aria-hidden="true" /> : index === 1 ? <MessageCircle size={19} aria-hidden="true" /> : <ShieldCheck size={19} aria-hidden="true" />}</span>
+                    <div><h3>{value.title}</h3><p>{value.body}</p></div>
+                  </motion.article>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          <section className="request-section" id="request">
+            <div className="section-wrap request-layout">
+              <div className="request-intro">
+                <p className="eyebrow"><span />{copy.requestEyebrow}</p>
+                <h2>{copy.requestTitle}</h2>
+                <p>{copy.requestBody}</p>
+                <div className="request-number" dir="ltr"><MessageCircle size={20} aria-hidden="true" /><span><small>{copy.whatsappLabel}</small>+964 770 006 7663</span></div>
+                <p className="privacy-note"><ShieldCheck size={15} aria-hidden="true" />{copy.privacy}</p>
               </div>
 
-              <fieldset>
-                <legend>{copy.stepDetails}</legend>
-                <div className="form-pair">
-                  <label>{copy.name}<input ref={nameInputRef} value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} placeholder={copy.namePlaceholder} autoComplete="name" required aria-invalid={Boolean(formError && !draft.name.trim())} aria-describedby={formError ? "request-error" : undefined} /></label>
-                  <label>{copy.city}<input ref={cityInputRef} value={draft.city} onChange={(event) => setDraft((current) => ({ ...current, city: event.target.value }))} placeholder={copy.cityPlaceholder} autoComplete="address-level2" required aria-invalid={Boolean(formError && !draft.city.trim())} aria-describedby={formError ? "request-error" : undefined} /></label>
+              <form className="request-form" onSubmit={submitRequest} noValidate>
+                <ol className="request-progress" aria-label={isArabic ? "تقدم طلب الخدمة" : "Service request progress"}>
+                  {stepLabels.map((label, index) => <li aria-current={index === formStep ? "step" : undefined} className={index === formStep ? "is-current" : index < formStep ? "is-complete" : ""} key={label}><i>{index < formStep ? <Check size={13} aria-hidden="true" /> : index + 1}</i><em>{label}</em></li>)}
+                </ol>
+
+                <AnimatePresence mode="wait" initial={false} onExitComplete={handleRequestStepExitComplete}>
+                  <motion.div key={formStep} className="request-step-panel" initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }} transition={{ duration: reducedMotion ? .01 : .28, ease: easePremium }}>
+                    <div className="request-step-heading"><span>0{formStep + 1}</span><div><p>{isArabic ? "طلب خدمة منظّم" : "Structured service request"}</p><h3 ref={requestStepHeadingRef} tabIndex={-1}>{stepLabels[formStep]}</h3></div></div>
+
+                    {formStep === 0 && (
+                      <fieldset><legend className="sr-only">{copy.chooseNeed}</legend><div className="choice-grid need-choice-grid">
+                        {requestNeeds.map((need, index) => <button ref={index === 0 ? firstNeedRef : undefined} type="button" className={draft.needId === need.id ? "is-selected" : ""} aria-pressed={draft.needId === need.id} onClick={() => chooseNeed(need.id)} key={need.id}><span>{String(index + 1).padStart(2, "0")}</span><strong>{need.label[locale]}</strong><Check size={17} aria-hidden="true" /></button>)}
+                      </div></fieldset>
+                    )}
+
+                    {formStep === 1 && (
+                      <fieldset><legend className="sr-only">{copy.chooseCompany}</legend>
+                        {suggestedCompany && <div className="suggested-company"><span>{copy.suggested}</span><div><img src={suggestedCompany.logo} alt="" aria-hidden="true" /><strong>{suggestedCompany.legalName[locale]}</strong><small>{suggestedCompany.descriptor[locale]}</small></div></div>}
+                        <div className="company-choice-grid">
+                          <button ref={firstCompanyRef} type="button" className={draft.companyId === "unsure" ? "is-selected" : ""} aria-pressed={draft.companyId === "unsure"} onClick={() => chooseCompany("unsure")}><span><BrandMark /></span><strong>{copy.unsureCompany}</strong><Check size={16} aria-hidden="true" /></button>
+                          {companies.map((company) => <button type="button" className={draft.companyId === company.id ? "is-selected" : ""} aria-pressed={draft.companyId === company.id} onClick={() => chooseCompany(company.id)} key={company.id}><span><img src={company.logo} alt="" aria-hidden="true" /></span><strong>{company.name[locale]}</strong><Check size={16} aria-hidden="true" /></button>)}
+                        </div>
+                      </fieldset>
+                    )}
+
+                    {formStep === 2 && (
+                      <fieldset><legend className="sr-only">{copy.chooseService}</legend>
+                        {selectedCompany ? <><div className="service-company-line"><span>{copy.suggested}</span><strong>{selectedCompany.legalName[locale]}</strong></div><div className="service-choice-grid">{serviceOptions.map((service, index) => <button ref={index === 0 ? firstServiceRef : undefined} type="button" className={draft.service === service ? "is-selected" : ""} aria-pressed={draft.service === service} onClick={() => { setDraft((current) => ({ ...current, service })); setFormError(""); }} key={service}><span>{String(index + 1).padStart(2, "0")}</span><strong>{service}</strong><Check size={16} aria-hidden="true" /></button>)}</div></> : <div className="routing-note"><BrandMark large onLight /><h4>{copy.unsureCompany}</h4><p>{copy.routingNote}</p></div>}
+                      </fieldset>
+                    )}
+
+                    {formStep === 3 && (
+                      <fieldset className="details-fields"><legend className="sr-only">{copy.stepDetails}</legend>
+                        <div className="form-pair">
+                          <label>{copy.name}<input ref={nameInputRef} value={draft.name} onChange={(event) => { setDraft((current) => ({ ...current, name: event.target.value })); setFormError(""); }} placeholder={copy.namePlaceholder} autoComplete="name" required aria-invalid={Boolean(formError && !draft.name.trim())} aria-describedby={formError ? "request-error" : undefined} /></label>
+                          <label>{copy.city}<input ref={cityInputRef} value={draft.city} onChange={(event) => { setDraft((current) => ({ ...current, city: event.target.value })); setFormError(""); }} placeholder={copy.cityPlaceholder} autoComplete="address-level2" required aria-invalid={Boolean(formError && !draft.city.trim())} aria-describedby={formError ? "request-error" : undefined} /></label>
+                        </div>
+                        <label>{copy.details}<textarea ref={detailsInputRef} value={draft.details} onChange={(event) => { setDraft((current) => ({ ...current, details: event.target.value })); setFormError(""); }} placeholder={copy.detailsPlaceholder} rows={4} required aria-invalid={Boolean(formError && !draft.details.trim())} aria-describedby={formError ? "request-error" : undefined} /></label>
+                        <label>{copy.contactTime}<input value={draft.contactTime} onChange={(event) => setDraft((current) => ({ ...current, contactTime: event.target.value }))} placeholder={copy.contactPlaceholder} /></label>
+                      </fieldset>
+                    )}
+                  </motion.div>
+                </AnimatePresence>
+
+                <AnimatePresence>{formError && <motion.p className="form-error" id="request-error" role="alert" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>{formError}</motion.p>}</AnimatePresence>
+
+                <div className="request-navigation">
+                  {formStep > 0 && <button className="step-back" type="button" onClick={retreatRequest}>{backArrow}{copy.back}</button>}
+                  {formStep < 3 ? <button className="step-next" type="button" onClick={advanceRequest}>{copy.continue}{nextArrow}</button> : <div className="final-actions"><button className="whatsapp-button" type="submit"><MessageCircle size={19} aria-hidden="true" />{copy.prepareWhatsApp}</button><button className="copy-button" type="button" onClick={copyRequest} aria-live="polite"><AnimatePresence mode="wait" initial={false}>{copied ? <motion.span key="done" initial={{ opacity: 0, scale: .8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}><Check size={18} aria-hidden="true" /></motion.span> : <motion.span key="copy" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><Clipboard size={18} aria-hidden="true" /></motion.span>}</AnimatePresence>{copied ? copy.copied : copy.copyMessage}</button></div>}
                 </div>
-                <label>{copy.details}<textarea ref={detailsInputRef} value={draft.details} onChange={(event) => setDraft((current) => ({ ...current, details: event.target.value }))} placeholder={copy.detailsPlaceholder} rows={4} required aria-invalid={Boolean(formError && !draft.details.trim())} aria-describedby={formError ? "request-error" : undefined} /></label>
-                <label>{copy.contactTime}<input value={draft.contactTime} onChange={(event) => setDraft((current) => ({ ...current, contactTime: event.target.value }))} placeholder={copy.contactPlaceholder} /></label>
-              </fieldset>
+              </form>
+            </div>
+          </section>
+        </main>
 
-              {formError && <p className="form-error" id="request-error" role="alert">{formError}</p>}
-              <div className="form-actions">
-                <button className="whatsapp-button" type="submit"><MessageCircle size={19} aria-hidden="true" />{copy.prepareWhatsApp}</button>
-                <button className="copy-button" type="button" onClick={copyRequest} aria-live="polite">{copied ? <Check size={18} aria-hidden="true" /> : <Clipboard size={18} aria-hidden="true" />}{copied ? copy.copied : copy.copyMessage}</button>
-              </div>
-            </form>
-          </div>
-        </section>
-      </main>
+        <footer className="site-footer">
+          <div className="section-wrap footer-main"><div className="footer-brand"><img className="brand-lockup-image" src="/brand/alriam-lockup-dark.webp" alt={isArabic ? "مجموعة الريام" : "Al Riam Group"} /><small>{copy.footerLine}</small></div><a className="footer-whatsapp" href="#request"><MessageCircle size={18} aria-hidden="true" />+964 770 006 7663</a></div>
+          <div className="section-wrap footer-bottom"><span>© {new Date().getFullYear()} {copy.allRights}</span><span>{copy.promise}</span></div>
+        </footer>
 
-      <footer className="site-footer">
-        <div className="section-wrap footer-main">
-          <div className="footer-brand"><img className="brand-lockup-image" src="/brand/alriam-lockup-dark.webp" alt={isArabic ? "مجموعة الريام" : "Al Riam Group"} /><small>{copy.footerLine}</small></div>
-          <a className="footer-whatsapp" href="#request"><MessageCircle size={18} aria-hidden="true" />+964 770 006 7663</a>
+        <a className="mobile-request" href="#request"><MessageCircle size={18} aria-hidden="true" />{copy.nav.request}</a>
         </div>
-        <div className="section-wrap footer-bottom"><span>© {new Date().getFullYear()} {copy.allRights}</span><span>{copy.promise}</span></div>
-      </footer>
 
-      <a className="mobile-request" href="#request"><MessageCircle size={18} aria-hidden="true" />{copy.nav.request}</a>
-
-      <AnimatePresence>
-        {activeCompany && (
-          <motion.div
-            className="details-overlay"
-            role="presentation"
-            initial={reducedMotion ? { opacity: 0 } : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: reducedMotion ? 0.01 : 0.2 }}
-            onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveCompany(null); }}
-          >
-            <motion.section
-              ref={detailsSheetRef}
-              className="details-sheet"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="company-dialog-title"
-              initial={reducedMotion ? { opacity: 0 } : isMobile ? { y: "100%" } : { x: isArabic ? "100%" : "-100%" }}
-              animate={reducedMotion ? { opacity: 1 } : { x: 0, y: 0 }}
-              exit={reducedMotion ? { opacity: 0 } : isMobile ? { y: "100%" } : { x: isArabic ? "100%" : "-100%" }}
-              transition={{ type: "spring", bounce: isMobile ? 0.12 : 0, duration: isMobile ? 0.42 : 0.38 }}
-              drag={isMobile && !reducedMotion ? "y" : false}
-              dragConstraints={{ top: 0, bottom: 0 }}
-              dragElastic={{ top: 0, bottom: 0.25 }}
-              onDragEnd={(_, info) => { if (info.offset.y > 110 || info.velocity.y > 650) setActiveCompany(null); }}
-            >
-              <div className="sheet-handle" aria-hidden="true" />
-              <button ref={closeButtonRef} className="sheet-close" type="button" onClick={() => setActiveCompany(null)} aria-label={copy.close}><X size={20} /></button>
-              <div className="sheet-hero" style={{ "--company-accent": activeCompany.accent } as CSSProperties}>
-                <img className="sheet-cover" src={activeCompany.cover} alt={activeCompany.imageAlt[locale]} />
-                <div className="sheet-cover-shade" />
-                <span className={`sheet-logo company-logo-${activeCompany.logoTone}`}><img src={activeCompany.logo} alt={`${activeCompany.legalName[locale]} logo`} /></span>
-                <span className="sheet-index">{activeCompany.index}</span>
-              </div>
-              <div className="sheet-content">
-                <p className="company-stage">{activeCompany.stage[locale]}</p>
-                <h2 id="company-dialog-title">{activeCompany.legalName[locale]}</h2>
-                <p className="sheet-summary">{activeCompany.summary[locale]}</p>
-                <h3>{copy.services}</h3>
-                <ul>{activeCompany.services[locale].map((service) => <li key={service}><Check size={16} aria-hidden="true" />{service}</li>)}</ul>
-                <button className="sheet-request" type="button" onClick={() => prefillCompanyRequest(activeCompany.id)}><MessageCircle size={18} />{copy.requestCompany}</button>
-                <div className="sheet-links">
-                  {activeCompany.socials.length > 0 && (
-                    <div><span>{copy.officialAccounts}</span><nav aria-label={copy.officialAccounts}>{activeCompany.socials.map((social) => <a href={social.url} target="_blank" rel="noreferrer" key={`${activeCompany.id}-${social.platform}`} aria-label={`${activeCompany.name[locale]} ${social.platform}`}><SocialIcon platform={social.platform} /></a>)}</nav></div>
-                  )}
-                  <a className="source-link" href={activeCompany.source} target="_blank" rel="noreferrer">{copy.source}<ArrowUpRight size={16} aria-hidden="true" /></a>
+        <AnimatePresence>
+          {activeCompany && (
+            <motion.div className="details-overlay" role="presentation" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reducedMotion ? .01 : .2 }} onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveCompany(null); }}>
+              <motion.section
+                ref={detailsSheetRef}
+                className="details-sheet"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="company-dialog-title"
+                initial={reducedMotion ? { opacity: 0 } : isMobile ? { y: "100%" } : { x: isArabic ? "-100%" : "100%" }}
+                animate={reducedMotion ? { opacity: 1 } : { x: 0, y: 0 }}
+                exit={reducedMotion ? { opacity: 0 } : isMobile ? { y: "100%" } : { x: isArabic ? "-100%" : "100%" }}
+                transition={motionTokens.panel}
+                drag={isMobile && !reducedMotion ? "y" : false}
+                dragControls={sheetDragControls}
+                dragListener={false}
+                dragConstraints={{ top: 0, bottom: 0 }}
+                dragElastic={{ top: 0, bottom: .22 }}
+                dragMomentum={false}
+                onDragEnd={(_, info) => { if (info.offset.y > 120 || info.velocity.y > 700) setActiveCompany(null); }}
+              >
+                {isMobile && (
+                  <button
+                    className="sheet-handle"
+                    type="button"
+                    aria-label={isArabic ? "اسحب أو اضغط لإغلاق لوحة الشركة" : "Drag or press to close company details"}
+                    onPointerDown={(event) => sheetDragControls.start(event)}
+                    onClick={() => setActiveCompany(null)}
+                  />
+                )}
+                <button ref={closeButtonRef} className="sheet-close" type="button" onClick={() => setActiveCompany(null)} aria-label={copy.close}><X size={20} aria-hidden="true" /></button>
+                <div className="sheet-hero" style={{ "--company-accent": activeCompany.accent } as CSSProperties}>
+                  <img className="sheet-cover" src={activeCompany.cover} alt={activeCompany.imageAlt[locale]} />
+                  <div className="sheet-cover-shade" />
+                  <span className={`sheet-logo company-logo-${activeCompany.logoTone}`}><img src={activeCompany.logo} alt={`${activeCompany.legalName[locale]} logo`} /></span>
+                  <span className="sheet-index">{activeCompany.index} / 06</span>
                 </div>
-              </div>
-            </motion.section>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+                <div className="sheet-content">
+                  <p className="company-stage">{activeCompany.stage[locale]}</p>
+                  <h2 id="company-dialog-title">{activeCompany.legalName[locale]}</h2>
+                  <p className="sheet-summary">{activeCompany.summary[locale]}</p>
+                  <h3>{copy.services}</h3>
+                  <ul>{activeCompany.services[locale].map((service) => <li key={service}><Check size={16} aria-hidden="true" />{service}</li>)}</ul>
+                  <button className="sheet-request" type="button" onClick={() => prefillCompanyRequest(activeCompany.id)}><MessageCircle size={18} aria-hidden="true" />{copy.requestCompany}</button>
+                  <div className="sheet-links">
+                    {activeCompany.socials.length > 0 && <div><span>{copy.officialAccounts}</span><nav aria-label={copy.officialAccounts}>{activeCompany.socials.map((social) => <a href={social.url} target="_blank" rel="noreferrer" key={`${activeCompany.id}-${social.platform}`} aria-label={`${activeCompany.name[locale]} ${social.platform}`}><SocialIcon platform={social.platform} /></a>)}</nav></div>}
+                    <a className="source-link" href={activeCompany.source} target="_blank" rel="noreferrer">{copy.source}<ArrowUpRight size={16} aria-hidden="true" /></a>
+                  </div>
+                </div>
+              </motion.section>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </MotionConfig>
   );
 }

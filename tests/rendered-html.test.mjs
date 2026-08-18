@@ -38,8 +38,8 @@ test("server-renders the complete Arabic site and sharing metadata", async () =>
 
   const html = await response.text();
   assert.match(html, /<html[^>]+lang="ar"[^>]+dir="rtl"/i);
-  assert.match(html, /مجموعة واحدة/);
-  assert.match(html, /تُكمل المكان\./);
+  assert.match(html, /خبرات تتكامل\./);
+  assert.match(html, /مكان يكتمل\./);
   assert.match(html, /سما الريام/);
   assert.match(html, /لانز للبناء والتصاميم الهندسية/);
   assert.match(html, /هود للمطابخ والديكورات/);
@@ -47,6 +47,9 @@ test("server-renders the complete Arabic site and sharing metadata", async () =>
   assert.match(html, /برووم لخدمات التنظيف/);
   assert.match(html, /ليف/);
   assert.match(html, /9647700067663/);
+  assert.match(html, /<ol[^>]+class="request-progress"/i);
+  assert.match(html, /aria-current="step"/i);
+  assert.match(html, /إيقاف الحركة/);
   assert.match(html, /https:\/\/review\.alriam\.example\/og\.png/);
   assert.doesNotMatch(html, /codex-preview|react-loading-skeleton|Your site is taking shape/i);
 });
@@ -57,16 +60,19 @@ test("server-renders the English route with LTR content and language links", asy
 
   const html = await response.text();
   assert.match(html, /lang="en" dir="ltr"/i);
-  assert.match(html, /One group\./);
-  assert.match(html, /Every part of the place\./);
-  assert.match(html, /Start a service request/);
+  assert.match(html, /Expertise, connected\./);
+  assert.match(html, /Spaces, complete\./);
+  assert.match(html, /Start your request/);
   assert.match(html, /Al Riam Group/);
   assert.match(html, /rel="alternate"[^>]+href="https:\/\/review\.alriam\.example"[^>]+hreflang="ar"/i);
   assert.match(html, /rel="alternate"[^>]+href="https:\/\/review\.alriam\.example\/en"[^>]+hreflang="en"/i);
 });
 
 test("keeps company media local and service requests central", async () => {
-  const data = await readFile(new URL("../app/site-data.ts", import.meta.url), "utf8");
+  const [data, styles] = await Promise.all([
+    readFile(new URL("../app/site-data.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
+  ]);
   const requiredMedia = [
     "sama-logo.png", "sama-cover.webp", "lanz-logo.png", "lanz-cover.webp",
     "hood-logo.png", "hood-cover.webp", "abraj-logo.webp", "abraj-cover.webp",
@@ -75,10 +81,14 @@ test("keeps company media local and service requests central", async () => {
 
   assert.match(data, /WHATSAPP_NUMBER\s*=\s*"9647700067663"/);
   assert.match(data, /wa\.me\/\$\{WHATSAPP_NUMBER\}/);
+  assert.doesNotMatch(data, /باقات دورية للمشاريع|Recurring project plans|عالية الواقعية|High-realism/);
   assert.doesNotMatch(data, /logo:\s*"https?:\/\//);
   assert.doesNotMatch(data, /cover:\s*"https?:\/\//);
+  assert.match(styles, /font-family:\s*"Tajawal"/);
 
   await Promise.all(requiredMedia.map((name) => access(new URL(`../public/companies/${name}`, import.meta.url))));
   await access(new URL("../public/og.png", import.meta.url));
   await access(new URL("../public/brand/favicon.ico", import.meta.url));
+  await access(new URL("../public/fonts/tajawal-arabic-700-normal.woff2", import.meta.url));
+  await access(new URL("../public/fonts/tajawal-latin-700-normal.woff2", import.meta.url));
 });
