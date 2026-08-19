@@ -1,0 +1,52 @@
+{
+  "id": "/",
+  "name": "مجموعة الريام",
+  "short_name": "الريام",
+  "description": "مجموعة عراقية تجمع خبرات البناء والتصميم والتقنية والخدمات تحت رؤية واحدة.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "background_color": "#0B1B24",
+  "theme_color": "#0B1B24",
+  "categories": ["business", "productivity"],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/brand/app-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/app-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/app-icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "شركات المجموعة",
+      "short_name": "الشركات",
+      "description": "استكشف شركات مجموعة الريام وخدماتها",
+      "url": "/?source=pwa#companies",
+      "icons": [{ "src": "/brand/app-icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "طلب خدمة",
+      "short_name": "اطلب",
+      "description": "ابدأ طلبًا منظّمًا عبر مجموعة الريام",
+      "url": "/?source=pwa#request",
+      "icons": [{ "src": "/brand/app-icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

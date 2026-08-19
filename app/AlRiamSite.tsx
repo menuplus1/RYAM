@@ -17,10 +17,13 @@ import {
   ArrowRight,
   ArrowUpRight,
   AtSign,
+  Building2,
   Check,
   ChevronLeft,
   ChevronRight,
   Clipboard,
+  Home,
+  Info,
   Languages,
   MessageCircle,
   Music2,
@@ -28,12 +31,12 @@ import {
   Play,
   ShieldCheck,
   Sparkles,
+  Waypoints,
   X,
 } from "lucide-react";
 import { type CSSProperties, type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   buildWhatsAppMessage,
-  buildWhatsAppUrl,
   companies,
   type CompanyId,
   type CompanyProfile,
@@ -62,6 +65,14 @@ const initialDraft: RequestDraft = {
 };
 
 type RequestFocusTarget = "heading" | "need" | "company" | "service";
+
+type SavedLead = {
+  reference: string;
+  whatsappUrl: string;
+  message: string;
+};
+
+const privacyVersion = "2026-08-19";
 
 function BrandMark({ large = false, onLight = false }: { large?: boolean; onLight?: boolean }) {
   return (
@@ -95,9 +106,15 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
   const [formStep, setFormStep] = useState(0);
   const [formError, setFormError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [consent, setConsent] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [savedLead, setSavedLead] = useState<SavedLead | null>(null);
+  const [savedSignature, setSavedSignature] = useState("");
   const [railPaused, setRailPaused] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [activeSection, setActiveSection] = useState("top");
 
   const sheetDragControls = useDragControls();
   const pageContentRef = useRef<HTMLDivElement>(null);
@@ -113,6 +130,11 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
   const nameInputRef = useRef<HTMLInputElement>(null);
   const cityInputRef = useRef<HTMLInputElement>(null);
   const detailsInputRef = useRef<HTMLTextAreaElement>(null);
+
+  const submissionSignature = useMemo(
+    () => JSON.stringify({ locale, ...draft, consent, privacyVersion }),
+    [consent, draft, locale],
+  );
 
   const { scrollY, scrollYProgress } = useScroll();
   const smoothPageProgress = useSpring(scrollYProgress, { stiffness: 120, damping: 28, mass: 0.35 });
@@ -130,11 +152,65 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
   });
 
   useEffect(() => {
-    const media = window.matchMedia("(max-width: 640px)");
+    const media = window.matchMedia("(max-width: 767px)");
     const update = () => setIsMobile(media.matches);
     update();
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    const sections = ["top", "journey", "companies", "about", "request"]
+      .map((id) => document.getElementById(id))
+      .filter((section): section is HTMLElement => Boolean(section));
+    if (!sections.length) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (visible?.target.id) setActiveSection(visible.target.id);
+      },
+      { rootMargin: "-28% 0px -58%", threshold: [0, .08, .2, .45] },
+    );
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+
+    let baseline = Math.max(window.innerHeight, viewport.height);
+    let orientationTimer = 0;
+    const updateKeyboardState = () => {
+      if (window.innerWidth > 767) {
+        setIsKeyboardOpen(false);
+        baseline = Math.max(window.innerHeight, viewport.height);
+        return;
+      }
+      const keyboardOffset = baseline - viewport.height;
+      const keyboardVisible = keyboardOffset > Math.max(140, baseline * .18);
+      setIsKeyboardOpen(keyboardVisible);
+      if (!keyboardVisible) baseline = Math.max(baseline, window.innerHeight, viewport.height);
+    };
+    const resetBaseline = () => {
+      window.clearTimeout(orientationTimer);
+      orientationTimer = window.setTimeout(() => {
+        baseline = Math.max(window.innerHeight, viewport.height);
+        updateKeyboardState();
+      }, 180);
+    };
+
+    updateKeyboardState();
+    viewport.addEventListener("resize", updateKeyboardState);
+    window.addEventListener("orientationchange", resetBaseline);
+    return () => {
+      window.clearTimeout(orientationTimer);
+      viewport.removeEventListener("resize", updateKeyboardState);
+      window.removeEventListener("orientationchange", resetBaseline);
+    };
   }, []);
 
   useEffect(() => {
@@ -307,7 +383,8 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
       && (!selectedCompany || draft.service)
       && draft.name.trim()
       && draft.city.trim()
-      && draft.details.trim(),
+      && draft.details.trim()
+      && consent,
   );
 
   const validateDraft = () => {
@@ -332,6 +409,24 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
       return false;
     }
 
+    if (!draft.name.trim() || !draft.city.trim() || !draft.details.trim()) {
+      setFormError(copy.required);
+      const invalidTarget = !draft.name.trim()
+        ? nameInputRef.current
+        : !draft.city.trim()
+          ? cityInputRef.current
+          : detailsInputRef.current;
+      window.requestAnimationFrame(() => invalidTarget?.focus());
+      return false;
+    }
+
+    if (!consent) {
+      setFormError(isArabic
+        ? "يلزم الموافقة على حفظ بيانات الطلب قبل المتابعة إلى واتساب."
+        : "Please consent to saving this request before continuing to WhatsApp.");
+      return false;
+    }
+
     setFormError(copy.required);
     const invalidTarget = !draft.name.trim()
       ? nameInputRef.current
@@ -342,19 +437,64 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
     return false;
   };
 
-  const submitRequest = (event: FormEvent) => {
+  const submitRequest = async (event: FormEvent) => {
     event.preventDefault();
     if (formStep < 3) {
       advanceRequest();
       return;
     }
     if (!validateDraft()) return;
-    window.open(buildWhatsAppUrl(locale, draft), "_blank", "noopener,noreferrer");
+
+    if (savedLead && savedSignature === submissionSignature) {
+      window.location.assign(savedLead.whatsappUrl);
+      return;
+    }
+
+    setSubmitting(true);
+    setFormError("");
+    try {
+      const response = await fetch("/api/public/leads", {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({
+          locale,
+          needSlug: draft.needId,
+          companySlug: draft.companyId === "unsure" ? null : draft.companyId,
+          service: draft.service,
+          name: draft.name,
+          city: draft.city,
+          details: draft.details,
+          contactTime: draft.contactTime,
+          consent: true,
+          privacyVersion,
+          website: "",
+        }),
+      });
+      const body = await response.json().catch(() => null) as (SavedLead & { message?: string }) | { message?: string } | null;
+      if (!response.ok || !body || !("reference" in body) || !("whatsappUrl" in body)) {
+        throw new Error(body?.message || (isArabic
+          ? "تعذر حفظ الطلب الآن. لم يُفتح واتساب ولم تُرسل بياناتك؛ حاول مجددًا أو انسخ الرسالة."
+          : "We could not save the request. WhatsApp was not opened and nothing was sent; retry or copy the message."));
+      }
+
+      const result = body as SavedLead;
+      setSavedLead(result);
+      setSavedSignature(submissionSignature);
+      window.location.assign(result.whatsappUrl);
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : (isArabic
+        ? "تعذر حفظ الطلب. حاول مجددًا أو انسخ الرسالة."
+        : "The request could not be saved. Retry or copy the message."));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const copyRequest = async () => {
     if (!validateDraft()) return;
-    const message = buildWhatsAppMessage(locale, draft);
+    const message = savedLead && savedSignature === submissionSignature
+      ? savedLead.message
+      : buildWhatsAppMessage(locale, draft);
     try {
       await navigator.clipboard.writeText(message);
     } catch {
@@ -420,7 +560,7 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
 
         <main id="content" tabIndex={-1}>
           <section className="hero section-wrap" id="top">
-            <motion.div className="hero-copy" style={reducedMotion ? undefined : { y: heroCopyY }}>
+            <motion.div className="hero-copy" style={reducedMotion || isMobile ? undefined : { y: heroCopyY }}>
               <motion.p className="eyebrow" initial={reducedMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ ...motionTokens.reveal, delay: .08 }}>
                 <span />{copy.heroEyebrow}
               </motion.p>
@@ -440,7 +580,7 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
               </motion.div>
             </motion.div>
 
-            <motion.div className="hero-art hero-gallery" style={reducedMotion ? undefined : { y: heroVisualY }} aria-label={isArabic ? "نماذج من خبرات شركات مجموعة الريام" : "A selection of Al Riam Group expertise"}>
+            <motion.div className="hero-art hero-gallery" style={reducedMotion || isMobile ? undefined : { y: heroVisualY }} aria-label={isArabic ? "نماذج من خبرات شركات مجموعة الريام" : "A selection of Al Riam Group expertise"}>
               <div className="hero-gallery-frame">
                 <motion.figure className="hero-shot hero-shot-a" initial={reducedMotion ? false : { clipPath: "inset(100% 0 0 0)" }} animate={{ clipPath: "inset(0% 0 0 0)" }} transition={{ duration: .78, delay: .12, ease: easePremium }}>
                   <img src="/companies/sama-cover.webp" alt="" aria-hidden="true" />
@@ -505,8 +645,8 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
                 <div><p className="eyebrow"><span />{copy.journeyEyebrow}</p><h2>{copy.journeyTitle}</h2></div>
                 <p>{copy.journeyBody}</p>
               </div>
-              <div className="journey-track">
-                <div className="journey-line" aria-hidden="true"><motion.span style={{ scaleX: reducedMotion ? 1 : smoothJourneyProgress, transformOrigin: isArabic ? "right center" : "left center" }} /></div>
+              <div className="journey-track" tabIndex={isMobile ? undefined : 0} role={isMobile ? undefined : "region"} aria-label={isMobile ? undefined : (isArabic ? "مراحل رحلة المشروع — اسحب أفقياً للاستكشاف" : "Project journey stages — scroll horizontally to explore")}>
+                <div className="journey-line" aria-hidden="true"><motion.span style={isMobile ? { scaleY: reducedMotion ? 1 : smoothJourneyProgress, transformOrigin: "center top" } : { scaleX: reducedMotion ? 1 : smoothJourneyProgress, transformOrigin: isArabic ? "right center" : "left center" }} /></div>
                 {journey.map((step, index) => (
                   <motion.article className="journey-step" key={step.number} initial={reducedMotion ? false : { opacity: 0, y: 22 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: .55 }} transition={{ ...motionTokens.reveal, delay: index * .055 }}>
                     <div className="journey-node"><span>{step.number}</span></div>
@@ -589,7 +729,7 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
                 <p className="privacy-note"><ShieldCheck size={15} aria-hidden="true" />{copy.privacy}</p>
               </div>
 
-              <form className="request-form" onSubmit={submitRequest} noValidate>
+              <form className="request-form" onSubmit={submitRequest} noValidate aria-busy={submitting}>
                 <ol className="request-progress" aria-label={isArabic ? "تقدم طلب الخدمة" : "Service request progress"}>
                   {stepLabels.map((label, index) => <li aria-current={index === formStep ? "step" : undefined} className={index === formStep ? "is-current" : index < formStep ? "is-complete" : ""} key={label}><i>{index < formStep ? <Check size={13} aria-hidden="true" /> : index + 1}</i><em>{label}</em></li>)}
                 </ol>
@@ -628,6 +768,23 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
                         </div>
                         <label>{copy.details}<textarea ref={detailsInputRef} value={draft.details} onChange={(event) => { setDraft((current) => ({ ...current, details: event.target.value })); setFormError(""); }} placeholder={copy.detailsPlaceholder} rows={4} required aria-invalid={Boolean(formError && !draft.details.trim())} aria-describedby={formError ? "request-error" : undefined} /></label>
                         <label>{copy.contactTime}<input value={draft.contactTime} onChange={(event) => setDraft((current) => ({ ...current, contactTime: event.target.value }))} placeholder={copy.contactPlaceholder} /></label>
+                        <label className="request-consent">
+                          <input
+                            type="checkbox"
+                            checked={consent}
+                            onChange={(event) => { setConsent(event.target.checked); setFormError(""); }}
+                            aria-describedby="request-privacy-detail"
+                            required
+                          />
+                          <span id="request-privacy-detail">{isArabic
+                            ? "أوافق على حفظ تفاصيل هذا الطلب لخدمته ومتابعته، وتجهيل بياناتي بعد 24 شهرًا من إغلاقه."
+                            : "I consent to saving this request for service and follow-up, with my personal data anonymized 24 months after closure."}</span>
+                        </label>
+                        {savedLead && savedSignature === submissionSignature && (
+                          <p className="request-reference" role="status"><Check size={17} aria-hidden="true" />
+                            {isArabic ? "تم حفظ الطلب بالرقم" : "Request saved as"} <b dir="ltr">{savedLead.reference}</b>
+                          </p>
+                        )}
                       </fieldset>
                     )}
                   </motion.div>
@@ -637,7 +794,7 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
 
                 <div className="request-navigation">
                   {formStep > 0 && <button className="step-back" type="button" onClick={retreatRequest}>{backArrow}{copy.back}</button>}
-                  {formStep < 3 ? <button className="step-next" type="button" onClick={advanceRequest}>{copy.continue}{nextArrow}</button> : <div className="final-actions"><button className="whatsapp-button" type="submit"><MessageCircle size={19} aria-hidden="true" />{copy.prepareWhatsApp}</button><button className="copy-button" type="button" onClick={copyRequest} aria-live="polite"><AnimatePresence mode="wait" initial={false}>{copied ? <motion.span key="done" initial={{ opacity: 0, scale: .8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}><Check size={18} aria-hidden="true" /></motion.span> : <motion.span key="copy" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><Clipboard size={18} aria-hidden="true" /></motion.span>}</AnimatePresence>{copied ? copy.copied : copy.copyMessage}</button></div>}
+                  {formStep < 3 ? <button className="step-next" type="button" onClick={advanceRequest}>{copy.continue}{nextArrow}</button> : <div className="final-actions"><button className="whatsapp-button" type="submit" disabled={submitting}><MessageCircle size={19} aria-hidden="true" />{submitting ? (isArabic ? "جارٍ حفظ الطلب…" : "Saving request…") : copy.prepareWhatsApp}</button><button className="copy-button" type="button" onClick={copyRequest} disabled={submitting} aria-live="polite"><AnimatePresence mode="wait" initial={false}>{copied ? <motion.span key="done" initial={{ opacity: 0, scale: .8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}><Check size={18} aria-hidden="true" /></motion.span> : <motion.span key="copy" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><Clipboard size={18} aria-hidden="true" /></motion.span>}</AnimatePresence>{copied ? copy.copied : copy.copyMessage}</button></div>}
                 </div>
               </form>
             </div>
@@ -649,7 +806,13 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
           <div className="section-wrap footer-bottom"><span>© {new Date().getFullYear()} {copy.allRights}</span><span>{copy.promise}</span></div>
         </footer>
 
-        <a className="mobile-request" href="#request"><MessageCircle size={18} aria-hidden="true" />{copy.nav.request}</a>
+        <nav className={`mobile-dock${isKeyboardOpen ? " is-keyboard-open" : ""}`} aria-label={isArabic ? "تنقل التطبيق" : "App navigation"} aria-hidden={isKeyboardOpen || undefined} inert={isKeyboardOpen || undefined}>
+          <a href="#top" aria-current={activeSection === "top" ? "location" : undefined}><Home size={19} aria-hidden="true" /><span>{isArabic ? "الرئيسية" : "Home"}</span></a>
+          <a href="#journey" aria-current={activeSection === "journey" ? "location" : undefined}><Waypoints size={19} aria-hidden="true" /><span>{isArabic ? "المراحل" : "Journey"}</span></a>
+          <a className="dock-request" href="#request" aria-current={activeSection === "request" ? "location" : undefined}><span className="dock-request-icon"><MessageCircle size={22} aria-hidden="true" /></span><span>{copy.nav.request}</span></a>
+          <a href="#companies" aria-current={activeSection === "companies" ? "location" : undefined}><Building2 size={19} aria-hidden="true" /><span>{isArabic ? "الشركات" : "Companies"}</span></a>
+          <a href="#about" aria-current={activeSection === "about" ? "location" : undefined}><Info size={19} aria-hidden="true" /><span>{isArabic ? "الريام" : "Al Riam"}</span></a>
+        </nav>
         </div>
 
         <AnimatePresence>

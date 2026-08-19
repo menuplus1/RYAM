@@ -1,0 +1,52 @@
+{
+  "id": "/",
+  "name": "Al Riam Group",
+  "short_name": "Al Riam",
+  "description": "An Iraqi group bringing construction, design, technology and service expertise under one vision.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/en?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "background_color": "#0B1B24",
+  "theme_color": "#0B1B24",
+  "categories": ["business", "productivity"],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/brand/app-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/app-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/app-icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Group companies",
+      "short_name": "Companies",
+      "description": "Explore Al Riam Group companies and services",
+      "url": "/en?source=pwa#companies",
+      "icons": [{ "src": "/brand/app-icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Request a service",
+      "short_name": "Request",
+      "description": "Start a structured request with Al Riam Group",
+      "url": "/en?source=pwa#request",
+      "icons": [{ "src": "/brand/app-icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

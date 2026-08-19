@@ -14,13 +14,14 @@ export const rootMetadata: Metadata = {
       { url: "/brand/favicon-32.png", type: "image/png", sizes: "32x32" },
     ],
     shortcut: "/brand/favicon.ico",
-    apple: [{ url: "/brand/favicon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: [{ url: "/brand/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
 };
 
 export const rootViewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
   themeColor: "#0B1B24",
   colorScheme: "dark",
 };
