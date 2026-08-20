@@ -78,7 +78,7 @@ function BrandMark({ large = false, onLight = false }: { large?: boolean; onLigh
   return (
     <img
       className={`brand-mark-image${large ? " brand-mark-large" : ""}`}
-      src={onLight ? "/brand/alriam-mark.webp" : "/brand/alriam-mark-dark.webp"}
+      src={onLight ? "/brand/alriam-mark.webp?v=2" : "/brand/alriam-mark-dark.webp?v=2"}
       alt=""
       aria-hidden="true"
     />
@@ -542,7 +542,11 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
           transition={{ duration: .48, ease: easePremium }}
         >
           <a className="brand-lockup" href="#top" aria-label={isArabic ? "مجموعة الريام — الرئيسية" : "Al Riam Group — home"}>
-            <img className="brand-lockup-image" src="/brand/alriam-lockup-dark.webp" alt={isArabic ? "مجموعة الريام — Al Riam Group" : "Al Riam Group — مجموعة الريام"} />
+            <img className="brand-lockup-mark" src="/brand/alriam-mark-dark.webp?v=2" alt="" aria-hidden="true" />
+            <span className="brand-lockup-text">
+              <strong>{isArabic ? "مجموعة الريام" : "AL RIAM GROUP"}</strong>
+              <small>{isArabic ? "AL RIAM GROUP" : "مجموعة الريام"}</small>
+            </span>
           </a>
           <nav aria-label={isArabic ? "التنقل الرئيسي" : "Primary navigation"}>
             <a href="#journey">{copy.nav.journey}</a>
@@ -802,7 +806,7 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
         </main>
 
         <footer className="site-footer">
-          <div className="section-wrap footer-main"><div className="footer-brand"><img className="brand-lockup-image" src="/brand/alriam-lockup-dark.webp" alt={isArabic ? "مجموعة الريام" : "Al Riam Group"} /><small>{copy.footerLine}</small></div><a className="footer-whatsapp" href="#request"><MessageCircle size={18} aria-hidden="true" />+964 770 006 7663</a></div>
+          <div className="section-wrap footer-main"><div className="footer-brand"><span className="brand-lockup"><img className="brand-lockup-mark" src="/brand/alriam-mark-dark.webp?v=2" alt="" aria-hidden="true" /><span className="brand-lockup-text"><strong>{isArabic ? "مجموعة الريام" : "AL RIAM GROUP"}</strong><small>{isArabic ? "AL RIAM GROUP" : "مجموعة الريام"}</small></span></span><small>{copy.footerLine}</small></div><a className="footer-whatsapp" href="#request"><MessageCircle size={18} aria-hidden="true" />+964 770 006 7663</a></div>
           <div className="section-wrap footer-bottom"><span>© {new Date().getFullYear()} {copy.allRights}</span><span>{copy.promise}</span></div>
         </footer>
 

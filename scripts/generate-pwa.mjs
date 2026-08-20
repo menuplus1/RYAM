@@ -25,7 +25,7 @@ const publicDir = resolve(workspace, relativePublicDir);
 const swDest = resolve(publicDir, "sw.js");
 
 const result = await generateSW({
-  cacheId: "alriam-pwa-v1",
+  cacheId: "alriam-pwa-v2",
   globDirectory: publicDir,
   swDest,
   globPatterns: [
@@ -62,7 +62,7 @@ const result = await generateSW({
         !url.searchParams.has("_rsc"),
       handler: "NetworkFirst",
       options: {
-        cacheName: "alriam-public-pages-v1",
+        cacheName: "alriam-public-pages-v2",
         networkTimeoutSeconds: 4,
         cacheableResponse: { statuses: [200] },
         expiration: { maxEntries: 8, maxAgeSeconds: 7 * 24 * 60 * 60 },
@@ -78,7 +78,7 @@ const result = await generateSW({
         !/(?:AdminConsole|LoginForm)/i.test(url.pathname),
       handler: "CacheFirst",
       options: {
-        cacheName: "alriam-static-v1",
+        cacheName: "alriam-static-v2",
         cacheableResponse: { statuses: [200] },
         expiration: { maxEntries: 96, maxAgeSeconds: 365 * 24 * 60 * 60 },
       },
@@ -90,7 +90,7 @@ const result = await generateSW({
         request.destination === "font",
       handler: "CacheFirst",
       options: {
-        cacheName: "alriam-fonts-v1",
+        cacheName: "alriam-fonts-v2",
         cacheableResponse: { statuses: [200] },
         expiration: { maxEntries: 24, maxAgeSeconds: 365 * 24 * 60 * 60 },
       },
@@ -103,7 +103,7 @@ const result = await generateSW({
         url.pathname.startsWith("/brand/"),
       handler: "CacheFirst",
       options: {
-        cacheName: "alriam-brand-v1",
+        cacheName: "alriam-brand-v2",
         cacheableResponse: { statuses: [200] },
         expiration: { maxEntries: 32, maxAgeSeconds: 365 * 24 * 60 * 60 },
       },
@@ -116,7 +116,7 @@ const result = await generateSW({
         url.pathname.startsWith("/companies/"),
       handler: "StaleWhileRevalidate",
       options: {
-        cacheName: "alriam-company-media-v1",
+        cacheName: "alriam-company-media-v2",
         cacheableResponse: { statuses: [200] },
         expiration: { maxEntries: 48, maxAgeSeconds: 30 * 24 * 60 * 60 },
       },
