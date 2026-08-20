@@ -22,6 +22,6 @@ export const rootViewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#0B1B24",
+  themeColor: "#1b2b8f",
   colorScheme: "dark",
 };

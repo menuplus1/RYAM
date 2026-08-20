@@ -181,12 +181,15 @@ export const companies: CompanyProfile[] = [
   },
 ];
 
+// One stage per company, in the same order and numbering as the companies list:
+// Sama Al Riam is stage 01 because it is the foundation of the group.
 export const journey: Array<{ number: string; title: LocalizedText; detail: LocalizedText; companyIds: CompanyId[] }> = [
-  { number: "01", title: { ar: "نؤسّس ونبني", en: "Build the foundation" }, detail: { ar: "المشاريع والبنية التحتية", en: "Projects & infrastructure" }, companyIds: ["sama"] },
-  { number: "02", title: { ar: "نخطط ونصمم", en: "Plan & design" }, detail: { ar: "الهندسة والتصميم الداخلي", en: "Engineering & interiors" }, companyIds: ["lanz", "hood"] },
-  { number: "03", title: { ar: "نربط ونؤمّن", en: "Connect & secure" }, detail: { ar: "التقنية والبنية الرقمية", en: "Technology & digital infrastructure" }, companyIds: ["abraj"] },
-  { number: "04", title: { ar: "ننظف ونجهّز", en: "Clean & prepare" }, detail: { ar: "الجاهزية قبل التسليم", en: "Readiness before handover" }, companyIds: ["broom"] },
-  { number: "05", title: { ar: "نضيف الحياة", en: "Bring spaces to life" }, detail: { ar: "المساحات الخضراء واللمسة الأخيرة", en: "Greenery & final touches" }, companyIds: ["leaf"] },
+  { number: "01", title: { ar: "نؤسّس ونبني", en: "Build the foundation" }, detail: { ar: "أساس المجموعة — المشاريع والبنية التحتية", en: "The group's foundation — projects & infrastructure" }, companyIds: ["sama"] },
+  { number: "02", title: { ar: "نخطط ونصمم", en: "Plan & design" }, detail: { ar: "البناء والتصاميم الهندسية", en: "Construction & engineering design" }, companyIds: ["lanz"] },
+  { number: "03", title: { ar: "نصوغ الداخل", en: "Shape the interior" }, detail: { ar: "المطابخ والأثاث والديكور", en: "Kitchens, furniture & interiors" }, companyIds: ["hood"] },
+  { number: "04", title: { ar: "نربط ونؤمّن", en: "Connect & secure" }, detail: { ar: "التقنية والبنية الرقمية", en: "Technology & digital infrastructure" }, companyIds: ["abraj"] },
+  { number: "05", title: { ar: "ننظف ونجهّز", en: "Clean & prepare" }, detail: { ar: "الجاهزية قبل التسليم", en: "Readiness before handover" }, companyIds: ["broom"] },
+  { number: "06", title: { ar: "نضيف الحياة", en: "Bring spaces to life" }, detail: { ar: "المساحات الخضراء واللمسة الأخيرة", en: "Greenery & final touches" }, companyIds: ["leaf"] },
 ];
 
 export const requestNeeds: Array<{ id: string; companyId: CompanyId | "unsure"; label: LocalizedText }> = [
@@ -211,7 +214,7 @@ export const ui = {
     promise: "من الأساس إلى التفاصيل",
     journeyEyebrow: "رحلة المكان",
     journeyTitle: "الخبرة المناسبة، في المرحلة المناسبة.",
-    journeyBody: "تتوزع خبرات شركاتنا على خمس مراحل مترابطة؛ من البنية التحتية والإنشاء إلى الجاهزية واللمسة الأخيرة.",
+    journeyBody: "ست مراحل مترابطة بتسلسل واضح من 1 إلى 6، تبدأ بشركة سما الريام — أساس المجموعة — من البنية التحتية إلى اللمسة الأخيرة.",
     companiesEyebrow: "شركات المجموعة",
     companiesTitle: "ست شركات. معيار واحد.",
     companiesBody: "لكل شركة هويتها وتخصصها؛ وتجمعها رؤية مشتركة للجودة ووضوح التنفيذ.",
@@ -272,7 +275,7 @@ export const ui = {
     promise: "From foundations to every detail",
     journeyEyebrow: "The journey",
     journeyTitle: "The right expertise, at the right stage.",
-    journeyBody: "Our companies’ expertise spans five connected stages—from infrastructure and construction to readiness and the final touch.",
+    journeyBody: "Six connected stages in one clear 1-to-6 sequence, starting with Sama Al Riam—the group's foundation—from infrastructure to the final touch.",
     companiesEyebrow: "Our companies",
     companiesTitle: "Six companies. One shared standard.",
     companiesBody: "Each company brings a distinct identity and specialism, united by a shared approach to quality, clarity and organised delivery.",

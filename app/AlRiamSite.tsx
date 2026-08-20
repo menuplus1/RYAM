@@ -575,7 +575,7 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
               </motion.div>
               <motion.div className="hero-proof" initial={reducedMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .7, delay: .42 }}>
                 <span><strong>06</strong>{isArabic ? "شركات متخصصة" : "Specialist companies"}</span>
-                <span><strong>05</strong>{isArabic ? "مراحل مترابطة" : "Connected stages"}</span>
+                <span><strong>06</strong>{isArabic ? "مراحل مترابطة" : "Connected stages"}</span>
                 <span><strong>01</strong>{isArabic ? "نقطة تواصل" : "Point of contact"}</span>
               </motion.div>
             </motion.div>
@@ -629,7 +629,7 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
             <div className="intro-facts">
               {[
                 ["06", isArabic ? "شركات متخصصة" : "Specialist companies"],
-                ["05", isArabic ? "مراحل للمكان" : "Stages of a space"],
+                ["06", isArabic ? "مراحل للمكان" : "Stages of a space"],
                 ["01", isArabic ? "مسار طلب واضح" : "Clear request journey"],
               ].map(([number, label], index) => (
                 <motion.div key={label} initial={reducedMotion ? false : { opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ ...motionTokens.reveal, delay: index * .07 }}>

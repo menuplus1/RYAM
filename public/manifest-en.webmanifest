@@ -9,8 +9,8 @@
   "scope": "/",
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
-  "background_color": "#0B1B24",
-  "theme_color": "#0B1B24",
+  "background_color": "#1b2b8f",
+  "theme_color": "#1b2b8f",
   "categories": ["business", "productivity"],
   "prefer_related_applications": false,
   "icons": [
