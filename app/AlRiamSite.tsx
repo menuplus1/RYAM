@@ -574,9 +574,9 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
                 <a className="text-link" href="#companies">{copy.secondaryCta}<ArrowDown size={17} aria-hidden="true" /></a>
               </motion.div>
               <motion.div className="hero-proof" initial={reducedMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .7, delay: .42 }}>
-                <span><strong>06</strong>{isArabic ? "شركات متخصصة" : "Specialist companies"}</span>
-                <span><strong>06</strong>{isArabic ? "مراحل مترابطة" : "Connected stages"}</span>
-                <span><strong>01</strong>{isArabic ? "نقطة تواصل" : "Point of contact"}</span>
+                <span><strong>{isArabic ? "ست شركات متخصصة" : "Six specialist companies"}</strong></span>
+                <span><strong>{isArabic ? "ست مراحل مترابطة" : "Six connected stages"}</strong></span>
+                <span><strong>{isArabic ? "نقطة تواصل واحدة" : "One point of contact"}</strong></span>
               </motion.div>
             </motion.div>
 
@@ -595,7 +595,7 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
                   <figcaption>{companies[5].name[locale]}<small>{companies[5].descriptor[locale]}</small></figcaption>
                 </motion.figure>
                 <motion.div className="hero-gallery-seal" initial={reducedMotion ? false : { opacity: 0, scale: .9 }} animate={{ opacity: 1, scale: 1 }} transition={{ ...motionTokens.panel, delay: .4 }}><BrandMark /><span>{copy.promise}</span></motion.div>
-                <div className="hero-gallery-count"><strong>06</strong><small>{isArabic ? "خبرات مترابطة" : "Connected disciplines"}</small></div>
+                <div className="hero-gallery-count"><strong>{isArabic ? "ست" : "Six"}</strong><small>{isArabic ? "خبرات مترابطة" : "Connected disciplines"}</small></div>
               </div>
             </motion.div>
 
@@ -628,9 +628,9 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
             </motion.div>
             <div className="intro-facts">
               {[
-                ["06", isArabic ? "شركات متخصصة" : "Specialist companies"],
-                ["06", isArabic ? "مراحل للمكان" : "Stages of a space"],
-                ["01", isArabic ? "مسار طلب واضح" : "Clear request journey"],
+                [isArabic ? "ست" : "Six", isArabic ? "شركات متخصصة" : "Specialist companies"],
+                [isArabic ? "ست" : "Six", isArabic ? "مراحل للمكان" : "Stages of a space"],
+                [isArabic ? "واحد" : "One", isArabic ? "مسار طلب واضح" : "Clear request journey"],
               ].map(([number, label], index) => (
                 <motion.div key={label} initial={reducedMotion ? false : { opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ ...motionTokens.reveal, delay: index * .07 }}>
                   <strong>{number}</strong><span>{label}</span>
@@ -707,7 +707,7 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
                 <h2>{copy.aboutTitle}</h2>
                 <p>{copy.aboutBody}</p>
               </motion.div>
-              <div className="about-signature" aria-hidden="true"><span>06</span><BrandMark large /><small>{copy.promise}</small></div>
+              <div className="about-signature" aria-hidden="true"><BrandMark large /><small>{copy.promise}</small></div>
               <div className="values-grid">
                 {copy.values.map((value, index) => (
                   <motion.article key={value.title} initial={reducedMotion ? false : { opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ ...motionTokens.reveal, delay: index * .07 }}>
