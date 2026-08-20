@@ -11,7 +11,7 @@
 .networkNotice {
   pointer-events: auto;
   color: #f4f1eb;
-  background: color-mix(in srgb, #1b2b8f 91%, transparent);
+  background: color-mix(in srgb, #04166c 91%, transparent);
   border: 1px solid rgba(244, 241, 235, 0.16);
   box-shadow: 0 22px 64px rgba(0, 0, 0, 0.3);
   backdrop-filter: blur(22px) saturate(130%);
@@ -78,8 +78,8 @@
 
 .primaryAction,
 .sheet button {
-  background: #e4b274;
-  color: #1b2b8f !important;
+  background: #daaa73;
+  color: #04166c !important;
 }
 
 .secondaryAction {
@@ -200,6 +200,6 @@
 
   .notice,
   .networkNotice {
-    background: #1b2b8f;
+    background: #04166c;
   }
 }

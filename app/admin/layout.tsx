@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false, nocache: true },
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#1b2b8f" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#04166c" };
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return <html lang="ar" dir="rtl"><body>{children}</body></html>;
