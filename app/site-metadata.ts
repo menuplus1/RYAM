@@ -16,11 +16,11 @@ export async function buildSiteMetadata(locale: Locale): Promise<Metadata> {
   const path = isArabic ? "/" : "/en";
   const title = isArabic ? "مجموعة الريام | من الأساس إلى التفاصيل" : "Al Riam Group | From foundations to every detail";
   const description = isArabic
-    ? "مجموعة عراقية تجمع ست شركات متخصصة في المقاولات والبناء والديكور والتقنية والتنظيف وتنسيق المساحات الخضراء."
-    : "An Iraqi group bringing six specialist companies together across contracting, construction, interiors, technology, cleaning and green-space styling.";
+    ? "مجموعة عراقية تجمع شركات متخصصة في المقاولات والبناء والديكور والتقنية والتنظيف وتنسيق المساحات الخضراء."
+    : "An Iraqi group bringing specialist companies together across contracting, construction, interiors, technology, cleaning and green-space styling.";
   const socialDescription = isArabic
-    ? "ست شركات متخصصة. رؤية واحدة تُكمل المكان."
-    : "Six specialist companies. One vision for every part of the place.";
+    ? "شركات متخصصة. رؤية واحدة تُكمل المكان."
+    : "Specialist companies. One vision for every part of the place.";
   const socialImage = new URL("/og.png", base).toString();
 
   return {

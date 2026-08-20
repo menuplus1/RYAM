@@ -36,6 +36,8 @@ import {
 } from "lucide-react";
 import { type CSSProperties, type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
+  addCompanyToDraft,
+  buildLeadPayload,
   buildWhatsAppMessage,
   companies,
   type CompanyId,
@@ -44,6 +46,9 @@ import {
   type Locale,
   requestNeeds,
   type RequestDraft,
+  toggleCompany,
+  toggleCompanyService,
+  toggleNeed,
   ui,
 } from "./site-data";
 
@@ -55,14 +60,17 @@ const motionTokens = {
 };
 
 const initialDraft: RequestDraft = {
-  needId: "",
-  companyId: "",
-  service: "",
+  needIds: [],
+  companyIds: [],
+  services: {},
   name: "",
   city: "",
   details: "",
   contactTime: "",
 };
+
+const companyTotal = String(companies.length).padStart(2, "0");
+const stepNumber = (step: number) => String(step + 1).padStart(2, "0");
 
 type RequestFocusTarget = "heading" | "need" | "company" | "service";
 
@@ -259,15 +267,17 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
     };
   }, [activeCompany]);
 
-  const selectedCompany = useMemo(
-    () => companies.find((company) => company.id === draft.companyId),
-    [draft.companyId],
+  const selectedCompanies = useMemo(
+    () => companies.filter((company) => draft.companyIds.includes(company.id)),
+    [draft.companyIds],
   );
-  const suggestedCompany = useMemo(() => {
-    const need = requestNeeds.find((item) => item.id === draft.needId);
-    return need?.companyId && need.companyId !== "unsure" ? companyById(need.companyId) : null;
-  }, [draft.needId]);
-  const serviceOptions = selectedCompany?.services[locale] ?? [];
+  const isUnsureOnly = draft.companyIds.includes("unsure");
+  const suggestedCompanies = useMemo(() => {
+    const ids = draft.needIds
+      .map((needId) => requestNeeds.find((item) => item.id === needId)?.companyId)
+      .filter((id): id is CompanyId => Boolean(id) && id !== "unsure");
+    return [...new Set(ids)].map(companyById);
+  }, [draft.needIds]);
   const stepLabels = [copy.stepNeed, copy.stepCompany, copy.stepService, copy.stepDetails];
 
   const focusRequestTarget = (target: RequestFocusTarget) => {
@@ -322,13 +332,7 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
   };
 
   const prefillCompanyRequest = (companyId: CompanyId) => {
-    const matchingNeed = requestNeeds.find((need) => need.companyId === companyId);
-    setDraft((current) => ({
-      ...current,
-      needId: matchingNeed?.id ?? current.needId,
-      companyId,
-      service: "",
-    }));
+    setDraft((current) => addCompanyToDraft(current, companyId));
     goToRequestStep(2);
     setFormError("");
     lastTriggerRef.current = null;
@@ -337,33 +341,34 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
   };
 
   const chooseNeed = (needId: string) => {
-    const need = requestNeeds.find((item) => item.id === needId);
-    const nextCompanyId = need?.companyId ?? "";
-    setDraft((current) => ({ ...current, needId, companyId: nextCompanyId, service: "" }));
+    setDraft((current) => toggleNeed(current, needId));
     setFormError("");
   };
 
-  const chooseCompany = (companyId: RequestDraft["companyId"]) => {
-    setDraft((current) => ({
-      ...current,
-      companyId,
-      service: "",
-    }));
+  const chooseCompany = (companyId: CompanyId | "unsure") => {
+    setDraft((current) => toggleCompany(current, companyId));
     setFormError("");
   };
+
+  const toggleService = (companyId: CompanyId, service: string) => {
+    setDraft((current) => toggleCompanyService(current, companyId, service));
+    setFormError("");
+  };
+
+  const missingServices = selectedCompanies.some((company) => !(draft.services[company.id]?.length));
 
   const advanceRequest = () => {
-    if (formStep === 0 && !draft.needId) {
+    if (formStep === 0 && !draft.needIds.length) {
       setFormError(copy.chooseNeed);
       firstNeedRef.current?.focus();
       return;
     }
-    if (formStep === 1 && !draft.companyId) {
+    if (formStep === 1 && !draft.companyIds.length) {
       setFormError(copy.chooseCompany);
       firstCompanyRef.current?.focus();
       return;
     }
-    if (formStep === 2 && selectedCompany && !draft.service) {
+    if (formStep === 2 && missingServices) {
       setFormError(copy.chooseService);
       firstServiceRef.current?.focus();
       return;
@@ -378,9 +383,9 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
   };
 
   const isDraftValid = Boolean(
-    draft.needId
-      && draft.companyId
-      && (!selectedCompany || draft.service)
+    draft.needIds.length
+      && draft.companyIds.length
+      && !missingServices
       && draft.name.trim()
       && draft.city.trim()
       && draft.details.trim()
@@ -393,17 +398,17 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
       return true;
     }
 
-    if (!draft.needId) {
+    if (!draft.needIds.length) {
       goToRequestStep(0, "need");
       setFormError(copy.chooseNeed);
       return false;
     }
-    if (!draft.companyId) {
+    if (!draft.companyIds.length) {
       goToRequestStep(1, "company");
       setFormError(copy.chooseCompany);
       return false;
     }
-    if (selectedCompany && !draft.service) {
+    if (missingServices) {
       goToRequestStep(2, "service");
       setFormError(copy.chooseService);
       return false;
@@ -450,6 +455,8 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
       return;
     }
 
+    const payload = buildLeadPayload(locale, draft);
+
     setSubmitting(true);
     setFormError("");
     try {
@@ -458,12 +465,12 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
         headers: { "content-type": "application/json", accept: "application/json" },
         body: JSON.stringify({
           locale,
-          needSlug: draft.needId,
-          companySlug: draft.companyId === "unsure" ? null : draft.companyId,
-          service: draft.service,
+          needSlug: payload.needSlug,
+          companySlug: payload.companySlug,
+          service: payload.service,
           name: draft.name,
           city: draft.city,
-          details: draft.details,
+          details: payload.details,
           contactTime: draft.contactTime,
           consent: true,
           privacyVersion,
@@ -578,8 +585,8 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
                 <a className="text-link" href="#companies">{copy.secondaryCta}<ArrowDown size={17} aria-hidden="true" /></a>
               </motion.div>
               <motion.div className="hero-proof" initial={reducedMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .7, delay: .42 }}>
-                <span><strong>{isArabic ? "ست شركات متخصصة" : "Six specialist companies"}</strong></span>
-                <span><strong>{isArabic ? "ست مراحل مترابطة" : "Six connected stages"}</strong></span>
+                <span><strong>{isArabic ? "شركات متخصصة" : "Specialist companies"}</strong></span>
+                <span><strong>{isArabic ? "مراحل مترابطة" : "Connected stages"}</strong></span>
                 <span><strong>{isArabic ? "نقطة تواصل واحدة" : "One point of contact"}</strong></span>
               </motion.div>
             </motion.div>
@@ -599,7 +606,7 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
                   <figcaption>{companies[5].name[locale]}<small>{companies[5].descriptor[locale]}</small></figcaption>
                 </motion.figure>
                 <motion.div className="hero-gallery-seal" initial={reducedMotion ? false : { opacity: 0, scale: .9 }} animate={{ opacity: 1, scale: 1 }} transition={{ ...motionTokens.panel, delay: .4 }}><BrandMark /><span>{copy.promise}</span></motion.div>
-                <div className="hero-gallery-count"><strong>{isArabic ? "ست" : "Six"}</strong><small>{isArabic ? "خبرات مترابطة" : "Connected disciplines"}</small></div>
+                <div className="hero-gallery-count"><strong>{isArabic ? "منظومة" : "One system"}</strong><small>{isArabic ? "خبرات مترابطة" : "Connected disciplines"}</small></div>
               </div>
             </motion.div>
 
@@ -619,7 +626,18 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
             <div className="rail-track">
               {[0, 1].map((group) => (
                 <div className="rail-group" aria-hidden={group === 1} key={group}>
-                  {companies.map((company) => <span key={`${group}-${company.id}`}>{company.legalName[locale]}<i /></span>)}
+                  {companies.map((company) => (
+                    <button
+                      type="button"
+                      tabIndex={group === 1 ? -1 : undefined}
+                      aria-haspopup="dialog"
+                      onClick={(event) => openCompany(company, event.currentTarget)}
+                      key={`${group}-${company.id}`}
+                    >
+                      <span className={`rail-logo company-logo-${company.logoTone}`}><img src={company.logo} alt="" aria-hidden="true" loading="lazy" /></span>
+                      <span>{company.legalName[locale]}</span><i />
+                    </button>
+                  ))}
                 </div>
               ))}
             </div>
@@ -632,8 +650,8 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
             </motion.div>
             <div className="intro-facts">
               {[
-                [isArabic ? "ست" : "Six", isArabic ? "شركات متخصصة" : "Specialist companies"],
-                [isArabic ? "ست" : "Six", isArabic ? "مراحل للمكان" : "Stages of a space"],
+                [isArabic ? "شركات" : "Companies", isArabic ? "متخصصة في مجالها" : "Specialists in every field"],
+                [isArabic ? "مراحل" : "Stages", isArabic ? "بتسلسل مترابط" : "One connected sequence"],
                 [isArabic ? "واحد" : "One", isArabic ? "مسار طلب واضح" : "Clear request journey"],
               ].map(([number, label], index) => (
                 <motion.div key={label} initial={reducedMotion ? false : { opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ ...motionTokens.reveal, delay: index * .07 }}>
@@ -688,7 +706,7 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
                       <span className="chapter-stage">{company.stage[locale]}</span>
                     </motion.div>
                     <div className="chapter-copy">
-                      <p className="chapter-index"><span>{company.index}</span> / 06</p>
+                      <p className="chapter-index"><span>{stepNumber(index)}</span> / {companyTotal}</p>
                       <p className="chapter-descriptor">{company.descriptor[locale]}</p>
                       <h3>{company.legalName[locale]}</h3>
                       <p className="chapter-summary">{company.summary[locale]}</p>
@@ -740,27 +758,35 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
 
                 <AnimatePresence mode="wait" initial={false} onExitComplete={handleRequestStepExitComplete}>
                   <motion.div key={formStep} className="request-step-panel" initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }} transition={{ duration: reducedMotion ? .01 : .28, ease: easePremium }}>
-                    <div className="request-step-heading"><span>0{formStep + 1}</span><div><p>{isArabic ? "طلب خدمة منظّم" : "Structured service request"}</p><h3 ref={requestStepHeadingRef} tabIndex={-1}>{stepLabels[formStep]}</h3></div></div>
+                    <div className="request-step-heading"><span>{stepNumber(formStep)}</span><div><p>{isArabic ? "طلب خدمة منظّم" : "Structured service request"}</p><h3 ref={requestStepHeadingRef} tabIndex={-1}>{stepLabels[formStep]}</h3></div></div>
 
                     {formStep === 0 && (
                       <fieldset><legend className="sr-only">{copy.chooseNeed}</legend><div className="choice-grid need-choice-grid">
-                        {requestNeeds.map((need, index) => <button ref={index === 0 ? firstNeedRef : undefined} type="button" className={draft.needId === need.id ? "is-selected" : ""} aria-pressed={draft.needId === need.id} onClick={() => chooseNeed(need.id)} key={need.id}><span>{String(index + 1).padStart(2, "0")}</span><strong>{need.label[locale]}</strong><Check size={17} aria-hidden="true" /></button>)}
+                        {requestNeeds.map((need, index) => <button ref={index === 0 ? firstNeedRef : undefined} type="button" className={draft.needIds.includes(need.id) ? "is-selected" : ""} aria-pressed={draft.needIds.includes(need.id)} onClick={() => chooseNeed(need.id)} key={need.id}><span>{stepNumber(index)}</span><strong>{need.label[locale]}</strong><Check size={17} aria-hidden="true" /></button>)}
                       </div></fieldset>
                     )}
 
                     {formStep === 1 && (
                       <fieldset><legend className="sr-only">{copy.chooseCompany}</legend>
-                        {suggestedCompany && <div className="suggested-company"><span>{copy.suggested}</span><div><img src={suggestedCompany.logo} alt="" aria-hidden="true" /><strong>{suggestedCompany.legalName[locale]}</strong><small>{suggestedCompany.descriptor[locale]}</small></div></div>}
+                        {suggestedCompanies.length > 0 && <div className="suggested-company"><span>{copy.suggested}</span>{suggestedCompanies.map((company) => <div key={company.id}><img src={company.logo} alt="" aria-hidden="true" /><strong>{company.legalName[locale]}</strong><small>{company.descriptor[locale]}</small></div>)}</div>}
                         <div className="company-choice-grid">
-                          <button ref={firstCompanyRef} type="button" className={draft.companyId === "unsure" ? "is-selected" : ""} aria-pressed={draft.companyId === "unsure"} onClick={() => chooseCompany("unsure")}><span><BrandMark /></span><strong>{copy.unsureCompany}</strong><Check size={16} aria-hidden="true" /></button>
-                          {companies.map((company) => <button type="button" className={draft.companyId === company.id ? "is-selected" : ""} aria-pressed={draft.companyId === company.id} onClick={() => chooseCompany(company.id)} key={company.id}><span><img src={company.logo} alt="" aria-hidden="true" /></span><strong>{company.name[locale]}</strong><Check size={16} aria-hidden="true" /></button>)}
+                          <button ref={firstCompanyRef} type="button" className={isUnsureOnly ? "is-selected" : ""} aria-pressed={isUnsureOnly} onClick={() => chooseCompany("unsure")}><span><BrandMark /></span><strong>{copy.unsureCompany}</strong><Check size={16} aria-hidden="true" /></button>
+                          {companies.map((company) => <button type="button" className={draft.companyIds.includes(company.id) ? "is-selected" : ""} aria-pressed={draft.companyIds.includes(company.id)} onClick={() => chooseCompany(company.id)} key={company.id}><span><img src={company.logo} alt="" aria-hidden="true" /></span><strong>{company.name[locale]}</strong><Check size={16} aria-hidden="true" /></button>)}
                         </div>
                       </fieldset>
                     )}
 
                     {formStep === 2 && (
                       <fieldset><legend className="sr-only">{copy.chooseService}</legend>
-                        {selectedCompany ? <><div className="service-company-line"><span>{copy.suggested}</span><strong>{selectedCompany.legalName[locale]}</strong></div><div className="service-choice-grid">{serviceOptions.map((service, index) => <button ref={index === 0 ? firstServiceRef : undefined} type="button" className={draft.service === service ? "is-selected" : ""} aria-pressed={draft.service === service} onClick={() => { setDraft((current) => ({ ...current, service })); setFormError(""); }} key={service}><span>{String(index + 1).padStart(2, "0")}</span><strong>{service}</strong><Check size={16} aria-hidden="true" /></button>)}</div></> : <div className="routing-note"><BrandMark large onLight /><h4>{copy.unsureCompany}</h4><p>{copy.routingNote}</p></div>}
+                        {selectedCompanies.length ? selectedCompanies.map((company, companyIndex) => (
+                          <div className="service-company-group" key={company.id}>
+                            <div className="service-company-line"><span><img src={company.logo} alt="" aria-hidden="true" /></span><strong>{company.legalName[locale]}</strong></div>
+                            <div className="service-choice-grid">{company.services[locale].map((service, index) => {
+                              const picked = draft.services[company.id]?.includes(service) ?? false;
+                              return <button ref={companyIndex === 0 && index === 0 ? firstServiceRef : undefined} type="button" className={picked ? "is-selected" : ""} aria-pressed={picked} onClick={() => toggleService(company.id, service)} key={service}><span>{stepNumber(index)}</span><strong>{service}</strong><Check size={16} aria-hidden="true" /></button>;
+                            })}</div>
+                          </div>
+                        )) : <div className="routing-note"><BrandMark large onLight /><h4>{copy.unsureCompany}</h4><p>{copy.routingNote}</p></div>}
                       </fieldset>
                     )}
 
@@ -854,7 +880,7 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
                   <img className="sheet-cover" src={activeCompany.cover} alt={activeCompany.imageAlt[locale]} />
                   <div className="sheet-cover-shade" />
                   <span className={`sheet-logo company-logo-${activeCompany.logoTone}`}><img src={activeCompany.logo} alt={`${activeCompany.legalName[locale]} logo`} /></span>
-                  <span className="sheet-index">{activeCompany.index} / 06</span>
+                  <span className="sheet-index">{stepNumber(companies.indexOf(activeCompany))} / {companyTotal}</span>
                 </div>
                 <div className="sheet-content">
                   <p className="company-stage">{activeCompany.stage[locale]}</p>
@@ -862,6 +888,10 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
                   <p className="sheet-summary">{activeCompany.summary[locale]}</p>
                   <h3>{copy.services}</h3>
                   <ul>{activeCompany.services[locale].map((service) => <li key={service}><Check size={16} aria-hidden="true" />{service}</li>)}</ul>
+                  {activeCompany.gallery?.length ? <>
+                    <h3>{copy.workGallery}</h3>
+                    <div className="sheet-gallery">{activeCompany.gallery.map((src) => <img src={src} alt={activeCompany.imageAlt[locale]} loading="lazy" key={src} />)}</div>
+                  </> : null}
                   <button className="sheet-request" type="button" onClick={() => prefillCompanyRequest(activeCompany.id)}><MessageCircle size={18} aria-hidden="true" />{copy.requestCompany}</button>
                   <div className="sheet-links">
                     {activeCompany.socials.length > 0 && <div><span>{copy.officialAccounts}</span><nav aria-label={copy.officialAccounts}>{activeCompany.socials.map((social) => <a href={social.url} target="_blank" rel="noreferrer" key={`${activeCompany.id}-${social.platform}`} aria-label={`${activeCompany.name[locale]} ${social.platform}`}><SocialIcon platform={social.platform} /></a>)}</nav></div>}

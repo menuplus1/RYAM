@@ -9,7 +9,6 @@ export type SocialLink = {
 
 export type CompanyProfile = {
   id: CompanyId;
-  index: string;
   name: LocalizedText;
   legalName: LocalizedText;
   descriptor: LocalizedText;
@@ -18,6 +17,7 @@ export type CompanyProfile = {
   stage: LocalizedText;
   logo: string;
   cover: string;
+  gallery?: string[];
   imageAlt: LocalizedText;
   source: string;
   socials: SocialLink[];
@@ -30,7 +30,6 @@ export const WHATSAPP_NUMBER = "9647700067663";
 export const companies: CompanyProfile[] = [
   {
     id: "sama",
-    index: "01",
     name: { ar: "سما الريام", en: "Sama Al Riam" },
     legalName: { ar: "شركة سما الريام", en: "Sama Al Riam Company" },
     descriptor: { ar: "مقاولات وبنية تحتية", en: "Contracting & infrastructure" },
@@ -53,7 +52,6 @@ export const companies: CompanyProfile[] = [
   },
   {
     id: "lanz",
-    index: "02",
     name: { ar: "لانز", en: "Lanz" },
     legalName: { ar: "لانز للبناء والتصاميم الهندسية", en: "Lanz Construction & Engineering Designs" },
     descriptor: { ar: "بناء وتصاميم هندسية", en: "Construction & engineering design" },
@@ -80,7 +78,6 @@ export const companies: CompanyProfile[] = [
   },
   {
     id: "hood",
-    index: "03",
     name: { ar: "هود", en: "Hood" },
     legalName: { ar: "هود للمطابخ والديكورات", en: "Hood Kitchens & Decorations" },
     descriptor: { ar: "مطابخ وأثاث وديكور", en: "Kitchens, furniture & interiors" },
@@ -108,7 +105,6 @@ export const companies: CompanyProfile[] = [
   },
   {
     id: "abraj",
-    index: "04",
     name: { ar: "أبراج الماس", en: "Abraj Almas" },
     legalName: { ar: "شركة أبراج الماس", en: "Abraj Almas" },
     descriptor: { ar: "شبكات وتقنية وأنظمة حماية", en: "Networks, technology & security" },
@@ -131,7 +127,6 @@ export const companies: CompanyProfile[] = [
   },
   {
     id: "broom",
-    index: "05",
     name: { ar: "برووم", en: "Broom" },
     legalName: { ar: "برووم لخدمات التنظيف", en: "Broom Cleaning Services" },
     descriptor: { ar: "تنظيف احترافي عميق", en: "Professional deep cleaning" },
@@ -154,7 +149,6 @@ export const companies: CompanyProfile[] = [
   },
   {
     id: "leaf",
-    index: "06",
     name: { ar: "ليف", en: "Leaf" },
     legalName: { ar: "ليف", en: "Leaf" },
     descriptor: { ar: "تنسيق ومساحات خضراء", en: "Green styling & spaces" },
@@ -205,7 +199,7 @@ export const requestNeeds: Array<{ id: string; companyId: CompanyId | "unsure"; 
 export const ui = {
   ar: {
     nav: { journey: "كيف نتكامل", companies: "شركات المجموعة", about: "عن الريام", request: "اطلب خدمة" },
-    heroEyebrow: "مجموعة الريام · ست شركات متخصصة",
+    heroEyebrow: "مجموعة الريام · شركات متخصصة",
     heroTitleA: "خبرات تتكامل.",
     heroTitleB: "مكان يكتمل.",
     heroBody: "من البنية التحتية والإنشاء إلى التصميم الداخلي والتقنية والتنظيف والتنسيق الأخضر، تجمع مجموعة الريام شركات متخصصة ضمن مسار واحد واضح.",
@@ -214,9 +208,9 @@ export const ui = {
     promise: "من الأساس إلى التفاصيل",
     journeyEyebrow: "رحلة المكان",
     journeyTitle: "الخبرة المناسبة، في المرحلة المناسبة.",
-    journeyBody: "ست مراحل مترابطة بتسلسل واضح من 1 إلى 6، تبدأ بشركة سما الريام — أساس المجموعة — من البنية التحتية إلى اللمسة الأخيرة.",
+    journeyBody: "مراحل مترابطة بتسلسل واضح، تبدأ بشركة سما الريام — أساس المجموعة — من البنية التحتية إلى اللمسة الأخيرة.",
     companiesEyebrow: "شركات المجموعة",
-    companiesTitle: "ست شركات. معيار واحد.",
+    companiesTitle: "شركات متخصصة. معيار واحد.",
     companiesBody: "لكل شركة هويتها وتخصصها؛ وتجمعها رؤية مشتركة للجودة ووضوح التنفيذ.",
     explore: "عرض التفاصيل",
     requestCompany: "اطلب خدمة من هذه الشركة",
@@ -236,16 +230,17 @@ export const ui = {
     requestTitle: "ابدأ باحتياجك. نوجّه طلبك إلى التخصص المناسب.",
     requestBody: "اختر نوع الخدمة وأضف التفاصيل الأساسية. سنجهّز لك رسالة واتساب مرتبة لتراجعها وترسلها بنفسك إلى فريق المجموعة.",
     stepNeed: "حدّد احتياجك",
-    stepCompany: "راجع الشركة المقترحة",
-    stepService: "اختر الخدمة",
+    stepCompany: "حدّد الشركات",
+    stepService: "اختر الخدمات",
     stepDetails: "أضف بيانات التواصل",
-    chooseNeed: "اختر ما يصف طلبك",
-    chooseCompany: "اختر الشركة الأنسب",
-    chooseService: "اختر الخدمة المطلوبة",
+    chooseNeed: "اختر كل ما يصف طلبك",
+    chooseCompany: "اختر شركة واحدة على الأقل، أو دع الفريق يوجّه الطلب",
+    chooseService: "اختر خدمة واحدة على الأقل لكل شركة",
     unsureCompany: "دع فريق المجموعة يوجّه الطلب",
     continue: "متابعة",
     back: "رجوع",
-    suggested: "الاقتراح الأنسب لطلبك",
+    suggested: "الاقتراحات الأنسب لطلبك",
+    workGallery: "من أعمال الشركة",
     routingNote: "سيراجع فريق المجموعة طلبك ويوجّهه إلى الشركة والخدمة الأنسب.",
     name: "الاسم",
     city: "المدينة أو المنطقة",
@@ -266,7 +261,7 @@ export const ui = {
   },
   en: {
     nav: { journey: "How we connect", companies: "Our companies", about: "About Al Riam", request: "Request a service" },
-    heroEyebrow: "Al Riam Group · Six specialist companies",
+    heroEyebrow: "Al Riam Group · Specialist companies",
     heroTitleA: "Expertise, connected.",
     heroTitleB: "Spaces, complete.",
     heroBody: "From infrastructure and construction to interiors, technology, cleaning and green styling, Al Riam Group brings specialist companies together within one clear journey.",
@@ -275,9 +270,9 @@ export const ui = {
     promise: "From foundations to every detail",
     journeyEyebrow: "The journey",
     journeyTitle: "The right expertise, at the right stage.",
-    journeyBody: "Six connected stages in one clear 1-to-6 sequence, starting with Sama Al Riam—the group's foundation—from infrastructure to the final touch.",
+    journeyBody: "Connected stages in one clear sequence, starting with Sama Al Riam—the group's foundation—from infrastructure to the final touch.",
     companiesEyebrow: "Our companies",
-    companiesTitle: "Six companies. One shared standard.",
+    companiesTitle: "Specialist companies. One shared standard.",
     companiesBody: "Each company brings a distinct identity and specialism, united by a shared approach to quality, clarity and organised delivery.",
     explore: "View details",
     requestCompany: "Request a service from this company",
@@ -297,16 +292,17 @@ export const ui = {
     requestTitle: "Start with your need. We’ll guide it to the right team.",
     requestBody: "Choose the service type and add the essentials. We’ll prepare a structured WhatsApp message for you to review and send to the group team.",
     stepNeed: "Define your need",
-    stepCompany: "Review the suggested company",
-    stepService: "Choose a service",
+    stepCompany: "Choose the companies",
+    stepService: "Choose the services",
     stepDetails: "Add your contact details",
-    chooseNeed: "Choose what best describes your request",
-    chooseCompany: "Choose the best-fit company",
-    chooseService: "Choose the service you need",
+    chooseNeed: "Choose everything that describes your request",
+    chooseCompany: "Select at least one company, or let the team route it",
+    chooseService: "Choose at least one service for each selected company",
     unsureCompany: "Let the group team route my request",
     continue: "Continue",
     back: "Back",
-    suggested: "Best fit for your request",
+    suggested: "Best fits for your request",
+    workGallery: "Company work",
     routingNote: "The group team will review your request and route it to the most suitable company and service.",
     name: "Name",
     city: "City or area",
@@ -328,20 +324,152 @@ export const ui = {
 } as const;
 
 export type RequestDraft = {
-  needId: string;
-  companyId: CompanyId | "unsure" | "";
-  service: string;
+  needIds: string[];
+  companyIds: (CompanyId | "unsure")[];
+  services: Partial<Record<CompanyId, string[]>>;
   name: string;
   city: string;
   details: string;
   contactTime: string;
 };
 
+export function selectedCompaniesOf(draft: RequestDraft): CompanyProfile[] {
+  return companies.filter((company) => draft.companyIds.includes(company.id));
+}
+
+function toggleValue<T>(list: T[], value: T): T[] {
+  return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
+}
+
+function withoutCompany(draft: RequestDraft, companyId: CompanyId): RequestDraft {
+  const services = { ...draft.services };
+  delete services[companyId];
+  return { ...draft, companyIds: draft.companyIds.filter((id) => id !== companyId), services };
+}
+
+/** Toggle a need. "Not sure" is exclusive; other needs carry their company along. */
+export function toggleNeed(draft: RequestDraft, needId: string): RequestDraft {
+  const need = requestNeeds.find((item) => item.id === needId);
+  if (need?.companyId === "unsure") {
+    return draft.needIds.includes(needId)
+      ? { ...draft, needIds: [], companyIds: [], services: {} }
+      : { ...draft, needIds: [needId], companyIds: ["unsure"], services: {} };
+  }
+
+  const needIds = toggleValue(draft.needIds.filter((id) => id !== "unsure"), needId);
+  let next: RequestDraft = { ...draft, needIds, companyIds: draft.companyIds.filter((id) => id !== "unsure") };
+  const companyId = need?.companyId;
+  if (!companyId || companyId === "unsure") return next;
+
+  if (needIds.includes(needId)) {
+    if (!next.companyIds.includes(companyId)) next = { ...next, companyIds: [...next.companyIds, companyId] };
+    return next;
+  }
+  // Keep the company while another selected need still points at it.
+  const stillNeeded = needIds.some((id) => requestNeeds.find((item) => item.id === id)?.companyId === companyId);
+  return stillNeeded ? next : withoutCompany(next, companyId);
+}
+
+/** Toggle a company. "Not sure" and named companies are mutually exclusive. */
+export function toggleCompany(draft: RequestDraft, companyId: CompanyId | "unsure"): RequestDraft {
+  if (companyId === "unsure") {
+    return draft.companyIds.includes("unsure")
+      ? { ...draft, companyIds: [] }
+      : { ...draft, companyIds: ["unsure"], services: {} };
+  }
+  if (draft.companyIds.includes(companyId)) return withoutCompany(draft, companyId);
+  return { ...draft, companyIds: [...draft.companyIds.filter((id) => id !== "unsure"), companyId] };
+}
+
+export function toggleCompanyService(draft: RequestDraft, companyId: CompanyId, service: string): RequestDraft {
+  return {
+    ...draft,
+    services: { ...draft.services, [companyId]: toggleValue(draft.services[companyId] ?? [], service) },
+  };
+}
+
+/** Add a company (and its need) without clearing what the visitor already chose. */
+export function addCompanyToDraft(draft: RequestDraft, companyId: CompanyId): RequestDraft {
+  const need = requestNeeds.find((item) => item.companyId === companyId);
+  const needIds = draft.needIds.filter((id) => id !== "unsure");
+  return {
+    ...draft,
+    needIds: need && !needIds.includes(need.id) ? [...needIds, need.id] : needIds,
+    companyIds: draft.companyIds.includes(companyId)
+      ? draft.companyIds
+      : [...draft.companyIds.filter((id) => id !== "unsure"), companyId],
+  };
+}
+
+/** Lines naming every selected company with the services picked from it. */
+export function companyServiceLines(locale: Locale, draft: RequestDraft): string[] {
+  const separator = locale === "ar" ? "، " : ", ";
+  const chosen = selectedCompaniesOf(draft);
+  if (!chosen.length) {
+    return [locale === "ar" ? "الشركة: توجيه من فريق المجموعة" : "Company: Route by the group team"];
+  }
+  return chosen.map((company) => {
+    const picked = draft.services[company.id] ?? [];
+    const services = picked.length ? picked.join(separator) : (locale === "ar" ? "غير محدد" : "Not specified");
+    return locale === "ar"
+      ? `${company.legalName.ar} — الخدمات: ${services}`
+      : `${company.legalName.en} — Services: ${services}`;
+  });
+}
+
+// The lead API stores one need + one company + one service string
+// (app/api/public/leads/route.ts). Send the primary pairing and carry every
+// other selection inside details so no choice is lost.
+const SERVICE_LIMIT = 160;
+const DETAILS_LIMIT = 2000;
+
+function clampText(text: string, limit: number): string {
+  return text.length <= limit ? text : `${text.slice(0, limit - 1)}…`;
+}
+
+export function buildLeadPayload(locale: Locale, draft: RequestDraft) {
+  const separator = locale === "ar" ? "، " : ", ";
+  const needSlug = draft.needIds[0] ?? "";
+  const needCompany = requestNeeds.find((need) => need.id === needSlug)?.companyId;
+  const chosen = selectedCompaniesOf(draft);
+  const companySlug = needCompany && needCompany !== "unsure" && draft.companyIds.includes(needCompany)
+    ? needCompany
+    : chosen[0]?.id ?? null;
+  const service = companySlug
+    ? clampText((draft.services[companySlug] ?? []).join(separator), SERVICE_LIMIT)
+    : "";
+
+  const isMulti = draft.needIds.length > 1
+    || draft.companyIds.length > 1
+    || (companySlug ? (draft.services[companySlug]?.length ?? 0) > 1 : false);
+
+  let details = draft.details;
+  if (isMulti) {
+    const needLabels = draft.needIds
+      .map((id) => requestNeeds.find((item) => item.id === id)?.label[locale])
+      .filter(Boolean)
+      .join(separator);
+    const block = [
+      locale === "ar" ? "الطلب يشمل أكثر من اختيار:" : "This request covers multiple selections:",
+      `- ${locale === "ar" ? "الاحتياجات" : "Needs"}: ${needLabels}`,
+      ...companyServiceLines(locale, draft).map((line) => `- ${line}`),
+      "—",
+      "",
+    ].join("\n");
+    details = block + clampText(draft.details, Math.max(0, DETAILS_LIMIT - block.length));
+  }
+
+  return { needSlug, companySlug, service, details };
+}
+
 export function buildWhatsAppMessage(locale: Locale, draft: RequestDraft): string {
-  const company = companies.find((item) => item.id === draft.companyId);
-  const need = requestNeeds.find((item) => item.id === draft.needId);
-  const companyName = company ? company.legalName[locale] : locale === "ar" ? "توجيه من فريق المجموعة" : "Route by the group team";
+  const separator = locale === "ar" ? "، " : ", ";
   const empty = locale === "ar" ? "غير محدد" : "Not specified";
+  const needLabels = draft.needIds
+    .map((id) => requestNeeds.find((item) => item.id === id)?.label[locale])
+    .filter(Boolean)
+    .join(separator);
+  const companyLines = companyServiceLines(locale, draft);
 
   if (locale === "ar") {
     return [
@@ -350,9 +478,8 @@ export function buildWhatsAppMessage(locale: Locale, draft: RequestDraft): strin
       "",
       `الاسم: ${draft.name}`,
       `المدينة/المنطقة: ${draft.city}`,
-      `نوع الاحتياج: ${need?.label.ar ?? empty}`,
-      `الشركة: ${companyName}`,
-      `الخدمة: ${draft.service || empty}`,
+      `الاحتياجات: ${needLabels || empty}`,
+      ...companyLines,
       `تفاصيل الطلب: ${draft.details}`,
       `وقت التواصل المفضل: ${draft.contactTime || empty}`,
       "",
@@ -366,9 +493,8 @@ export function buildWhatsAppMessage(locale: Locale, draft: RequestDraft): strin
     "",
     `Name: ${draft.name}`,
     `City/area: ${draft.city}`,
-    `Need: ${need?.label.en ?? empty}`,
-    `Company: ${companyName}`,
-    `Service: ${draft.service || empty}`,
+    `Needs: ${needLabels || empty}`,
+    ...companyLines,
     `Request details: ${draft.details}`,
     `Preferred contact time: ${draft.contactTime || empty}`,
     "",

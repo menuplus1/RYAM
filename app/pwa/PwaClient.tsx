@@ -178,7 +178,7 @@ export default function PwaClient({ locale }: { locale: Locale }) {
 
         {updateReady ? (
           <aside className={styles.notice} role="status" dir={locale === "ar" ? "rtl" : "ltr"}>
-            <img src="/brand/app-icon-192.png" alt="" width="42" height="42" />
+            <img src="/brand/app-icon-192.png?v=2" alt="" width="42" height="42" />
             <div className={styles.noticeCopy}>
               <strong>{copy.updateTitle}</strong>
               <span>{copy.updateBody}</span>
@@ -190,7 +190,7 @@ export default function PwaClient({ locale }: { locale: Locale }) {
           </aside>
         ) : canInstall ? (
           <aside className={styles.notice} role="status" dir={locale === "ar" ? "rtl" : "ltr"}>
-            <img src="/brand/app-icon-192.png" alt="" width="42" height="42" />
+            <img src="/brand/app-icon-192.png?v=2" alt="" width="42" height="42" />
             <div className={styles.noticeCopy}>
               <strong>{copy.install}</strong>
               <span>{copy.installHint}</span>
@@ -213,7 +213,7 @@ export default function PwaClient({ locale }: { locale: Locale }) {
             dir={locale === "ar" ? "rtl" : "ltr"}
           >
             <span className={styles.sheetHandle} aria-hidden="true" />
-            <img src="/brand/app-icon-192.png" alt="" width="58" height="58" />
+            <img src="/brand/app-icon-192.png?v=2" alt="" width="58" height="58" />
             <h2 id="pwa-ios-title">{copy.iosTitle}</h2>
             <p>{copy.iosBody}</p>
             <button ref={instructionsButtonRef} type="button" onClick={closeIosInstructions}>
