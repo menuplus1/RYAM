@@ -148,7 +148,7 @@ export const companies: CompanyProfile[] = [
     source: "https://broom-iq.com/",
     socials: [],
     accent: "#36a7a1",
-    logoTone: "light",
+    logoTone: "dark",
   },
   {
     id: "leaf",
@@ -175,7 +175,7 @@ export const companies: CompanyProfile[] = [
       { platform: "tiktok", url: "https://www.tiktok.com/@leaf.iraq25" },
     ],
     accent: "#6b9a5a",
-    logoTone: "light",
+    logoTone: "dark",
   },
 ];
 

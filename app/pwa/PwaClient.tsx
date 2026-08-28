@@ -72,10 +72,15 @@ export default function PwaClient({ locale }: { locale: Locale }) {
     typeof window === "undefined" || window.sessionStorage.getItem("alriam-install-dismissed") === "1",
   );
   const [showIosInstructions, setShowIosInstructions] = useState(false);
+  // The notices below read browser state (standalone, session storage, online),
+  // which the server cannot know. Hold them back until mount so the markup matches.
+  const [mounted, setMounted] = useState(false);
   const [updateReady, setUpdateReady] = useState(false);
   const [isOffline, setIsOffline] = useState(() =>
     typeof navigator !== "undefined" && !navigator.onLine,
   );
+
+  useEffect(() => setMounted(true), []);
 
   useEffect(() => {
     if (blockedPath.test(window.location.pathname)) return;
@@ -170,6 +175,8 @@ export default function PwaClient({ locale }: { locale: Locale }) {
     setShowIosInstructions(false);
     window.requestAnimationFrame(() => installTriggerRef.current?.focus());
   };
+
+  if (!mounted) return null;
 
   return (
     <>

@@ -628,6 +628,7 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
                 <div className="rail-group" aria-hidden={group === 1} key={group}>
                   {companies.map((company) => (
                     <button
+                      className="rail-card"
                       type="button"
                       tabIndex={group === 1 ? -1 : undefined}
                       aria-haspopup="dialog"
@@ -635,7 +636,10 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
                       key={`${group}-${company.id}`}
                     >
                       <span className={`rail-logo company-logo-${company.logoTone}`}><img src={company.logo} alt="" aria-hidden="true" loading="lazy" /></span>
-                      <span>{company.legalName[locale]}</span><i />
+                      <span className="rail-card-text">
+                        <strong>{company.legalName[locale]}</strong>
+                        <small>{company.descriptor[locale]}</small>
+                      </span>
                     </button>
                   ))}
                 </div>
