@@ -66,6 +66,7 @@ export const companies: CompanyProfile[] = [
     stage: { ar: "نصمم وننفّذ", en: "We design and deliver" },
     logo: "/companies/lanz-logo.png",
     cover: "/companies/lanz-cover.webp",
+    gallery: ["/companies/lanz-work-1.webp", "/companies/lanz-work-2.webp", "/companies/lanz-work-3.webp"],
     imageAlt: { ar: "تصميم معماري من أعمال لانز", en: "Architectural design by Lanz" },
     source: "https://lanz-construction.com/",
     socials: [
@@ -92,6 +93,7 @@ export const companies: CompanyProfile[] = [
     stage: { ar: "نصوغ الداخل", en: "We shape the interior" },
     logo: "/companies/hood-logo.png",
     cover: "/companies/hood-cover.webp",
+    gallery: ["/companies/hood-work-1.webp"],
     imageAlt: { ar: "مطبخ حديث من تصميم هود", en: "Modern kitchen designed by Hood" },
     source: "https://hood-iq.com/",
     socials: [
@@ -119,6 +121,7 @@ export const companies: CompanyProfile[] = [
     stage: { ar: "نربط ونؤمّن", en: "We connect and secure" },
     logo: "/companies/abraj-logo.webp",
     cover: "/companies/abraj-cover.webp",
+    gallery: ["/companies/abraj-work-1.webp"],
     imageAlt: { ar: "حلول الشبكات والبنية الرقمية من أبراج الماس", en: "Network and digital infrastructure solutions by Abraj Almas" },
     source: "https://abrajalmas.com/",
     socials: [],
@@ -161,8 +164,9 @@ export const companies: CompanyProfile[] = [
       en: ["Artificial plants", "Preserved plants", "Green-space furnishing", "Landscape styling"],
     },
     stage: { ar: "نضيف الحياة", en: "We bring life in" },
-    logo: "/companies/leaf-logo.jpg",
+    logo: "/companies/leaf-logo.png",
     cover: "/companies/leaf-cover.webp",
+    gallery: ["/companies/leaf-work-1.webp"],
     imageAlt: { ar: "نباتات وتنسيق مساحة خضراء من ليف", en: "Plants and green-space styling by Leaf" },
     source: "https://www.instagram.com/leaf.iraq/",
     socials: [
