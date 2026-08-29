@@ -1,14 +1,46 @@
 "use client";
 
-import { ArrowLeft, LoaderCircle, Mail, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, KeyRound, LoaderCircle, Mail, ShieldCheck } from "lucide-react";
 import { FormEvent, useState } from "react";
 
+type Mode = "password" | "recover-email" | "recover-code";
+
 export default function LoginForm({ returnTo = "/admin" }: { returnTo?: string }) {
-  const [step, setStep] = useState<"email" | "code">("email");
+  const [mode, setMode] = useState<Mode>("password");
+  const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [notice, setNotice] = useState("");
+
+  async function post(url: string, payload: Record<string, unknown>, fallback: string) {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.error || fallback);
+    return body as Record<string, unknown>;
+  }
+
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setLoading(true);
+    setMessage("");
+    try {
+      const body = await post("/api/auth/login", {
+        email: form.get("email"),
+        password: form.get("password"),
+        returnTo,
+      }, "تعذر تسجيل الدخول.");
+      window.location.assign(String(body.next ?? "/admin"));
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "تعذر تسجيل الدخول.");
+      setLoading(false);
+    }
+  }
 
   async function requestCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -16,16 +48,10 @@ export default function LoginForm({ returnTo = "/admin" }: { returnTo?: string }
     setLoading(true);
     setMessage("");
     try {
-      const response = await fetch("/api/auth/otp", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: value }),
-      });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error || "تعذر إرسال الرمز. حاول مجددًا.");
+      await post("/api/auth/otp", { email: value }, "تعذر إرسال الرمز.");
       setEmail(value);
-      setStep("code");
-      setNotice(`أرسلنا رمزًا مكوّنًا من ٦ أرقام إلى ${value}. تحقق من البريد الوارد ومجلد الرسائل غير المرغوبة.`);
+      setMode("recover-code");
+      setNotice(`أرسلنا رمزًا مكوّنًا من ٦ أرقام إلى ${value}.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "تعذر إرسال الرمز.");
     } finally {
@@ -39,73 +65,90 @@ export default function LoginForm({ returnTo = "/admin" }: { returnTo?: string }
     setLoading(true);
     setMessage("");
     try {
-      const response = await fetch("/api/auth/verify", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email, token, returnTo }),
-      });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error || "الرمز غير صحيح.");
-      window.location.assign(body.next || "/admin");
+      const body = await post("/api/auth/verify", { email, token, returnTo: "/admin/settings" }, "الرمز غير صحيح.");
+      window.location.assign(String(body.next ?? "/admin/settings"));
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "تعذر التحقق من الرمز.");
       setLoading(false);
     }
   }
 
-  if (step === "code") {
+  if (mode === "recover-email") {
+    return (
+      <form className="auth-form" onSubmit={requestCode}>
+        <div className="auth-form-title">
+          <span><ShieldCheck size={17} /> استعادة الدخول</span>
+          <h1>نسيت كلمة المرور</h1>
+          <p>أدخل بريدك ليصلك رمز دخول لمرة واحدة، ثم عيّن كلمة مرور جديدة من الإعدادات.</p>
+        </div>
+        <label>
+          <span>البريد الإلكتروني</span>
+          <div><Mail size={18} /><input name="email" type="email" required autoFocus placeholder="name@alriam.group" /></div>
+        </label>
+        {message && <p className="auth-message" role="alert">{message}</p>}
+        <button className="auth-submit" type="submit" disabled={loading}>
+          {loading ? <LoaderCircle className="spin" size={19} /> : <>أرسل الرمز <ArrowLeft size={18} /></>}
+        </button>
+        <div className="auth-options"><button type="button" onClick={() => { setMode("password"); setMessage(""); }}>العودة لتسجيل الدخول</button></div>
+      </form>
+    );
+  }
+
+  if (mode === "recover-code") {
     return (
       <form className="auth-form" onSubmit={verifyCode}>
         <div className="auth-form-title">
           <span><ShieldCheck size={17} /> تحقق من بريدك</span>
-          <h1>أدخل رمز الدخول</h1>
+          <h1>أدخل الرمز</h1>
           <p>{notice}</p>
         </div>
         <label>
           <span>رمز التحقق</span>
           <div>
             <input
-              name="token"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="[0-9]*"
-              maxLength={6}
-              required
-              autoFocus
-              placeholder="000000"
+              name="token" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*"
+              maxLength={6} required autoFocus placeholder="000000"
               style={{ letterSpacing: ".5em", textAlign: "center", fontWeight: 700 }}
             />
           </div>
         </label>
         {message && <p className="auth-message" role="alert">{message}</p>}
         <button className="auth-submit" type="submit" disabled={loading}>
-          {loading ? <LoaderCircle className="spin" size={19} /> : <>تأكيد الدخول <ArrowLeft size={18} /></>}
+          {loading ? <LoaderCircle className="spin" size={19} /> : <>تأكيد <ArrowLeft size={18} /></>}
         </button>
-        <div className="auth-options">
-          <button type="button" onClick={() => { setStep("email"); setMessage(""); }}>تغيير البريد</button>
-        </div>
-        <small className="auth-footnote">الرمز صالح لفترة قصيرة. لا يُمنح الدخول إلا لبريد مصرّح له مسبقًا.</small>
+        <div className="auth-options"><button type="button" onClick={() => { setMode("password"); setMessage(""); }}>العودة لتسجيل الدخول</button></div>
       </form>
     );
   }
 
   return (
-    <form className="auth-form" onSubmit={requestCode}>
+    <form className="auth-form" onSubmit={signIn}>
       <div className="auth-form-title">
         <span><ShieldCheck size={17} /> دخول محمي</span>
         <h1>مركز إدارة الريام</h1>
-        <p>أدخل بريدك المصرّح له، وسيصلك رمز دخول لمرة واحدة — بلا كلمة مرور.</p>
+        <p>سجّل الدخول ببريدك وكلمة المرور الخاصة بحسابك.</p>
       </div>
       <label>
         <span>البريد الإلكتروني</span>
+        <div><Mail size={18} /><input name="email" type="email" autoComplete="username" inputMode="email" required placeholder="name@alriam.group" /></div>
+      </label>
+      <label>
+        <span>كلمة المرور</span>
         <div>
-          <Mail size={18} />
-          <input name="email" type="email" autoComplete="email" inputMode="email" required autoFocus placeholder="name@alriam.group" />
+          <KeyRound size={18} />
+          <input name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" required minLength={8} placeholder="••••••••••••" />
+          <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}>
+            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
         </div>
       </label>
+      <div className="auth-options">
+        <span />
+        <button type="button" onClick={() => { setMode("recover-email"); setMessage(""); }}>نسيت كلمة المرور؟</button>
+      </div>
       {message && <p className="auth-message" role="alert">{message}</p>}
       <button className="auth-submit" type="submit" disabled={loading}>
-        {loading ? <LoaderCircle className="spin" size={19} /> : <>أرسل رمز الدخول <ArrowLeft size={18} /></>}
+        {loading ? <LoaderCircle className="spin" size={19} /> : <>دخول آمن <ArrowLeft size={18} /></>}
       </button>
       <small className="auth-footnote">لا يوجد تسجيل عام. تُقيّد صلاحياتك بالشركات المعيّنة لك.</small>
     </form>

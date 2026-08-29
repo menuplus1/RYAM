@@ -9,6 +9,8 @@ import {
 import { leadStatusLabels } from "../labels";
 import LeadsSection from "../sections/LeadsSection";
 import { CompaniesEditor, ContentEditor, ProjectsBoard, ReleasesPanel, TeamPanel } from "../sections/Editors";
+import AccountPassword from "../sections/AccountPassword";
+import { getAuthenticatedMember } from "@/lib/supabase/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -179,9 +181,14 @@ async function renderSection(section: string) {
     }
 
     case "settings": {
-      const content = await getContent();
+      const [content, member] = await Promise.all([getContent(), getAuthenticatedMember()]);
       const settings = content.items.filter((item) => item.content_type === "site_settings" || item.content_key === "request.form");
-      return <ContentEditor items={settings as never} steps={[]} needs={[]} />;
+      return (
+        <div className="admin-stack">
+          <AccountPassword email={member?.email ?? ""} />
+          <ContentEditor items={settings as never} steps={[]} needs={[]} />
+        </div>
+      );
     }
 
     case "audit": {

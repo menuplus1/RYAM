@@ -244,6 +244,19 @@ export async function POST(request: NextRequest) {
         return response(200, { ok: true });
       }
 
+      case "account.password": {
+        // The member types this in their own browser; it is never logged or stored here.
+        const password = typeof body.password === "string" ? body.password : "";
+        if (password.length < 10 || password.length > 256) {
+          return response(400, { error: "اختر كلمة مرور من 10 أحرف على الأقل." });
+        }
+        const { error } = await supabase.auth.updateUser({ password });
+        if (error) {
+          return response(400, { error: error.message.includes("weak") ? "كلمة المرور ضعيفة. اخترها أطول وأكثر تنوعًا." : "تعذر تحديث كلمة المرور." });
+        }
+        return response(200, { ok: true });
+      }
+
       case "notification.read": {
         const { error } = await supabase
           .from("notifications")
