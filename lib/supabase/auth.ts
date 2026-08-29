@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
+import { safeAdminReturnPath } from "./return-path";
 import { createSupabaseServerClient } from "./server";
+export { safeAdminReturnPath } from "./return-path";
 
 export const memberRoles = [
   "group_owner",
@@ -20,16 +22,7 @@ export type AuthenticatedMember = {
   mfaVerified: boolean;
 };
 
-export function safeAdminReturnPath(value: string | null | undefined): string {
-  if (!value?.startsWith("/admin") || value.startsWith("//")) return "/admin";
-  try {
-    const url = new URL(value, "https://app.local");
-    if (url.origin !== "https://app.local") return "/admin";
-    return `${url.pathname}${url.search}${url.hash}`;
-  } catch {
-    return "/admin";
-  }
-}
+
 
 export async function getAuthenticatedMember(): Promise<AuthenticatedMember | null> {
   const supabase = await createSupabaseServerClient();
@@ -60,11 +53,9 @@ export async function getAuthenticatedMember(): Promise<AuthenticatedMember | nu
 
 export async function requireAuthenticatedMember(returnTo = "/admin"): Promise<AuthenticatedMember> {
   const member = await getAuthenticatedMember();
+  // Second factors are opt-in: private.session_meets_mfa_requirement() only
+  // demands aal2 once the member has enrolled one, so there is nothing to
+  // step up to here. Enrolment lives in the console's settings section.
   if (!member) redirect(`/auth/login?returnTo=${encodeURIComponent(safeAdminReturnPath(returnTo))}`);
-
-  if ((member.role === "group_owner" || member.role === "group_admin") && !member.mfaVerified) {
-    redirect(`/auth/mfa?returnTo=${encodeURIComponent(safeAdminReturnPath(returnTo))}`);
-  }
-
   return member;
 }

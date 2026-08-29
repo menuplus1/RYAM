@@ -21,38 +21,35 @@ function isSameOrigin(request: NextRequest): boolean {
   return !origin || origin === new URL(request.url).origin;
 }
 
+/** Exchanges the emailed code for a session, then gates on active membership. */
 export async function POST(request: NextRequest) {
-  if (!isSameOrigin(request)) return response(403, { error: "تعذر إكمال محاولة الدخول." });
-
-  const contentLength = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(contentLength) && contentLength > 8192) {
-    return response(413, { error: "طلب الدخول غير صالح." });
-  }
+  if (!isSameOrigin(request)) return response(403, { error: "تعذر إكمال الطلب." });
 
   let email = "";
-  let password = "";
+  let token = "";
   let returnTo = "/admin";
   try {
     const body = await request.json() as Record<string, unknown>;
     email = typeof body.email === "string" ? body.email.normalize("NFKC").trim().toLowerCase() : "";
-    password = typeof body.password === "string" ? body.password : "";
+    token = typeof body.token === "string" ? body.token.replace(/\D/g, "") : "";
     returnTo = safeAdminReturnPath(typeof body.returnTo === "string" ? body.returnTo : null);
   } catch {
-    return response(400, { error: "طلب الدخول غير صالح." });
+    return response(400, { error: "طلب غير صالح." });
   }
 
-  if (email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || password.length < 8 || password.length > 256) {
-    return response(400, { error: "تحقق من البريد وكلمة المرور وحاول مجددًا." });
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || token.length !== 6) {
+    return response(400, { error: "أدخل الرمز المكوّن من ٦ أرقام." });
   }
 
   try {
     const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+
     if (error || !data.user) {
       const rateLimited = error?.status === 429;
       return response(
         rateLimited ? 429 : 401,
-        { error: rateLimited ? "محاولات كثيرة. انتظر قليلًا ثم حاول مجددًا." : "تحقق من البريد وكلمة المرور وحاول مجددًا." },
+        { error: rateLimited ? "محاولات كثيرة. انتظر قليلًا ثم حاول مجددًا." : "الرمز غير صحيح أو انتهت صلاحيته." },
         rateLimited ? { "Retry-After": "60" } : undefined,
       );
     }
@@ -65,18 +62,14 @@ export async function POST(request: NextRequest) {
 
     if (memberError || !member || member.status !== "active") {
       await supabase.auth.signOut({ scope: "local" });
-      return response(401, { error: "تحقق من البريد وكلمة المرور وحاول مجددًا." });
+      return response(403, { error: "هذا البريد غير مصرّح له بالدخول إلى مركز الإدارة." });
     }
 
-    const { data: assurance } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    const requiresMfa = member.role === "group_owner" || member.role === "group_admin";
-    const next = requiresMfa && assurance?.currentLevel !== "aal2"
-      ? `/auth/mfa?returnTo=${encodeURIComponent(returnTo)}`
-      : returnTo;
+    await supabase.from("members").update({ last_seen_at: new Date().toISOString() }).eq("user_id", data.user.id);
 
-    return response(200, { next });
+    return response(200, { next: returnTo });
   } catch (error) {
-    if (!(error instanceof SupabaseEnvironmentError)) console.error("Login route failed");
-    return response(503, { error: "خدمة الدخول غير مهيأة في نسخة المراجعة الحالية." });
+    if (!(error instanceof SupabaseEnvironmentError)) console.error("Verify route failed");
+    return response(503, { error: "خدمة الدخول غير مهيأة في هذه النسخة." });
   }
 }

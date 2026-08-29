@@ -6,6 +6,11 @@
   NODE_VERSION = "22"
   NPM_FLAGS = "--no-audit --no-fund"
 
+# Nitro emits the site handler into .netlify/functions-internal; this directory
+# holds our own functions (the daily database keep-alive).
+[functions]
+  directory = "netlify/functions"
+
 [dev]
   command = "npm run dev"
   targetPort = 3000
