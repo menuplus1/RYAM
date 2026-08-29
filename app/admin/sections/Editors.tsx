@@ -360,6 +360,7 @@ export function TeamPanel({
   companies: { id: string; name_ar: string }[];
 }) {
   const { run, pending } = useAction();
+  const [passwordMismatch, setPasswordMismatch] = useState(false);
   const companyName = (id: string) => companies.find((company) => company.id === id)?.name_ar ?? id;
 
   return (
@@ -370,7 +371,7 @@ export function TeamPanel({
         <div className="admin-panel-head" style={{ padding: "20px 22px 0" }}><h3>الأعضاء</h3></div>
         <div className="crm-table-wrap">
           <table className="team-table">
-            <thead><tr><th>العضو</th><th>الدور</th><th>النطاق</th><th>الحالة</th><th>آخر ظهور</th></tr></thead>
+            <thead><tr><th>العضو</th><th>الدور</th><th>النطاق</th><th>الحالة</th><th>آخر ظهور</th><th></th></tr></thead>
             <tbody>
               {members.map((member) => {
                 const memberScopes = scopes.filter((scope) => scope.member_id === member.user_id);
@@ -381,6 +382,13 @@ export function TeamPanel({
                     <td>{memberScopes.length ? memberScopes.map((scope) => companyName(scope.company_id)).join("، ") : "كل الشركات"}</td>
                     <td><span className={`admin-badge ${member.status === "active" ? "green" : "gray"}`}>{member.status === "active" ? "نشط" : member.status}</span></td>
                     <td>{member.last_seen_at ? new Date(member.last_seen_at).toLocaleDateString("ar-IQ") : "—"}</td>
+                    <td>
+                      <button className="text-action" type="button" disabled={pending}
+                        onClick={() => {
+                          const value = window.prompt(`كلمة مرور جديدة لـ ${member.display_name} (10 أحرف فأكثر)`);
+                          if (value) run({ action: "team.reset_password", userId: member.user_id, password: value });
+                        }}>تغيير كلمة المرور</button>
+                    </td>
                   </tr>
                 );
               })}
@@ -390,20 +398,31 @@ export function TeamPanel({
       </section>
 
       <section className="admin-panel">
-        <div className="admin-panel-head"><h3>دعوة عضو</h3></div>
+        <div className="admin-panel-head"><h3>إضافة مستخدم</h3></div>
         <form
           className="settings-form"
           onSubmit={async (event) => {
             event.preventDefault();
             const formElement = event.currentTarget;
             const form = new FormData(formElement);
+            const password = String(form.get("password") ?? "");
+            if (password !== String(form.get("confirm") ?? "")) { setPasswordMismatch(true); return; }
+            setPasswordMismatch(false);
             const companyIds = form.getAll("companyIds").map(String);
-            if (await run({ action: "team.invite", email: form.get("email"), role: form.get("role"), companyIds })) {
-              formElement.reset();
-            }
+            if (await run({
+              action: "team.create",
+              email: form.get("email"),
+              password,
+              displayName: form.get("displayName"),
+              role: form.get("role"),
+              companyIds,
+            })) formElement.reset();
           }}
         >
+          <label><span>الاسم</span><input name="displayName" required maxLength={120} /></label>
           <label><span>البريد الإلكتروني</span><input name="email" type="email" required dir="ltr" /></label>
+          <label><span>كلمة المرور</span><input name="password" type="password" required minLength={10} autoComplete="new-password" /></label>
+          <label><span>تأكيد كلمة المرور</span><input name="confirm" type="password" required minLength={10} autoComplete="new-password" /></label>
           <label>
             <span>الدور</span>
             <select name="role" defaultValue="crm_agent">
@@ -420,10 +439,14 @@ export function TeamPanel({
               ))}
             </div>
           </fieldset>
+          {passwordMismatch && <p className="admin-action-error full">كلمتا المرور غير متطابقتين.</p>}
           <div className="admin-section-actions full">
-            <button className="admin-primary" type="submit" disabled={pending}><Check size={16} /> أرسل الدعوة</button>
+            <button className="admin-primary" type="submit" disabled={pending}><Check size={16} /> أنشئ الحساب</button>
           </div>
         </form>
+        <p style={{ color: "var(--muted)", fontSize: 11, margin: "12px 0 0" }}>
+          يُنشأ الحساب فورًا بلا رسالة بريد. سلّم المستخدم بريده وكلمة مروره مباشرة.
+        </p>
       </section>
 
       <section className="admin-panel">

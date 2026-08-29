@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedMember } from "@/lib/supabase/auth";
 import { SupabaseEnvironmentError } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseServiceClient } from "@/lib/supabase/service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -218,6 +219,87 @@ export async function POST(request: NextRequest) {
           p_notes: asText(body.notes, 500) || null,
         });
         if (error) return response(400, { error: friendly(error.message) });
+        return response(200, { ok: true });
+      }
+
+      case "team.create": {
+        // Accounts are made here with a password, not emailed invitations.
+        if (member.role !== "group_owner" && member.role !== "group_admin") {
+          return response(403, { error: "لا تملك صلاحية إضافة مستخدمين." });
+        }
+        const email = asText(body.email, 254).toLowerCase();
+        const password = typeof body.password === "string" ? body.password : "";
+        const role = asText(body.role, 24);
+        const displayName = asText(body.displayName, 120) || email.split("@")[0];
+        const companyIds = Array.isArray(body.companyIds) ? body.companyIds.map(asId).filter(Boolean) : [];
+
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return response(400, { error: "بريد غير صالح." });
+        if (password.length < 10 || password.length > 256) {
+          return response(400, { error: "كلمة المرور عشرة أحرف على الأقل." });
+        }
+        if (!["group_admin", "company_manager", "content_editor", "crm_agent"].includes(role)) {
+          return response(400, { error: "الدور غير صالح." });
+        }
+        if (role !== "group_admin" && companyIds.length === 0) {
+          return response(400, { error: "اختر الشركات التي يعمل عليها هذا المستخدم." });
+        }
+
+        const service = createSupabaseServiceClient();
+        const { data: created, error: createError } = await service.auth.admin.createUser({
+          email, password, email_confirm: true, user_metadata: { full_name: displayName },
+        });
+        if (createError || !created.user) {
+          const taken = createError?.message?.toLowerCase().includes("already");
+          return response(taken ? 409 : 400, { error: taken ? "هذا البريد مسجّل مسبقًا." : "تعذر إنشاء الحساب." });
+        }
+
+        const { error: memberError } = await service.from("members").insert({
+          user_id: created.user.id, role, status: "active", display_name: displayName,
+          invited_by: member.userId, activated_at: new Date().toISOString(),
+        });
+        if (memberError) {
+          await service.auth.admin.deleteUser(created.user.id);
+          return response(400, { error: "تعذر منح الصلاحيات." });
+        }
+        if (companyIds.length) {
+          await service.from("member_company_scopes").insert(
+            companyIds.map((companyId) => ({ member_id: created.user.id, company_id: companyId, created_by: member.userId })));
+        }
+        return response(201, { ok: true });
+      }
+
+      case "team.reset_password": {
+        if (member.role !== "group_owner" && member.role !== "group_admin") {
+          return response(403, { error: "لا تملك صلاحية تغيير كلمات المرور." });
+        }
+        const password = typeof body.password === "string" ? body.password : "";
+        if (password.length < 10 || password.length > 256) {
+          return response(400, { error: "كلمة المرور عشرة أحرف على الأقل." });
+        }
+        const targetId = asId(body.userId);
+        const service = createSupabaseServiceClient();
+        const { data: target } = await service.from("members").select("role").eq("user_id", targetId).maybeSingle();
+        if (target?.role === "group_owner" && member.role !== "group_owner") {
+          return response(403, { error: "لا يمكن تغيير كلمة مرور المالك." });
+        }
+        const { error } = await service.auth.admin.updateUserById(targetId, { password });
+        if (error) return response(400, { error: "تعذر تحديث كلمة المرور." });
+        return response(200, { ok: true });
+      }
+
+      case "team.set_status": {
+        if (member.role !== "group_owner" && member.role !== "group_admin") {
+          return response(403, { error: "لا تملك صلاحية تعديل الأعضاء." });
+        }
+        const status = asText(body.status, 16);
+        if (!["active", "suspended"].includes(status)) return response(400, { error: "حالة غير صالحة." });
+        const targetId = asId(body.userId);
+        if (targetId === member.userId) return response(400, { error: "لا يمكنك تعطيل حسابك." });
+        const service = createSupabaseServiceClient();
+        const { data: target } = await service.from("members").select("role").eq("user_id", targetId).maybeSingle();
+        if (target?.role === "group_owner") return response(403, { error: "لا يمكن تعطيل حساب المالك." });
+        const { error } = await service.from("members").update({ status }).eq("user_id", targetId);
+        if (error) return response(400, { error: "تعذر تحديث الحالة." });
         return response(200, { ok: true });
       }
 
