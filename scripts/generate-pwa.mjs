@@ -25,7 +25,7 @@ const publicDir = resolve(workspace, relativePublicDir);
 const swDest = resolve(publicDir, "sw.js");
 
 const result = await generateSW({
-  cacheId: "alriam-pwa-v2",
+  cacheId: "alriam-pwa-v3",
   globDirectory: publicDir,
   swDest,
   globPatterns: [
@@ -49,7 +49,7 @@ const result = await generateSW({
   maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
   cleanupOutdatedCaches: true,
   clientsClaim: true,
-  skipWaiting: false,
+  skipWaiting: true,
   sourcemap: false,
   navigationPreload: true,
   runtimeCaching: [
@@ -62,7 +62,7 @@ const result = await generateSW({
         !url.searchParams.has("_rsc"),
       handler: "NetworkFirst",
       options: {
-        cacheName: "alriam-public-pages-v2",
+        cacheName: "alriam-public-pages-v3",
         networkTimeoutSeconds: 4,
         cacheableResponse: { statuses: [200] },
         expiration: { maxEntries: 8, maxAgeSeconds: 7 * 24 * 60 * 60 },
@@ -78,7 +78,7 @@ const result = await generateSW({
         !/(?:AdminConsole|LoginForm)/i.test(url.pathname),
       handler: "CacheFirst",
       options: {
-        cacheName: "alriam-static-v2",
+        cacheName: "alriam-static-v3",
         cacheableResponse: { statuses: [200] },
         expiration: { maxEntries: 96, maxAgeSeconds: 365 * 24 * 60 * 60 },
       },
@@ -90,7 +90,7 @@ const result = await generateSW({
         request.destination === "font",
       handler: "CacheFirst",
       options: {
-        cacheName: "alriam-fonts-v2",
+        cacheName: "alriam-fonts-v3",
         cacheableResponse: { statuses: [200] },
         expiration: { maxEntries: 24, maxAgeSeconds: 365 * 24 * 60 * 60 },
       },
@@ -103,7 +103,7 @@ const result = await generateSW({
         url.pathname.startsWith("/brand/"),
       handler: "CacheFirst",
       options: {
-        cacheName: "alriam-brand-v2",
+        cacheName: "alriam-brand-v3",
         cacheableResponse: { statuses: [200] },
         expiration: { maxEntries: 32, maxAgeSeconds: 365 * 24 * 60 * 60 },
       },
@@ -116,7 +116,7 @@ const result = await generateSW({
         url.pathname.startsWith("/companies/"),
       handler: "StaleWhileRevalidate",
       options: {
-        cacheName: "alriam-company-media-v2",
+        cacheName: "alriam-company-media-v3",
         cacheableResponse: { statuses: [200] },
         expiration: { maxEntries: 48, maxAgeSeconds: 30 * 24 * 60 * 60 },
       },
