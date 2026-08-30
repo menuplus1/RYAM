@@ -105,6 +105,17 @@ function companyById(id: CompanyId) {
   return companies.find((company) => company.id === id)!;
 }
 
+/** Real work beats a stock cover whenever the company has sent photos. */
+function showcaseImage(company: CompanyProfile): string {
+  return company.gallery?.[0] ?? company.cover;
+}
+
+/** The three hero panes: companies with real work first, in site order. */
+const heroCompanies = [
+  ...companies.filter((company) => company.gallery?.length),
+  ...companies.filter((company) => !company.gallery?.length),
+].slice(0, 3);
+
 export default function AlRiamSite({ locale }: { locale: Locale }) {
   const copy = ui[locale];
   const isArabic = locale === "ar";
@@ -594,16 +605,16 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
             <motion.div className="hero-art hero-gallery" style={reducedMotion || isMobile ? undefined : { y: heroVisualY }} aria-label={isArabic ? "نماذج من خبرات شركات مجموعة الريام" : "A selection of Al Riam Group expertise"}>
               <div className="hero-gallery-frame">
                 <motion.figure className="hero-shot hero-shot-a" initial={reducedMotion ? false : { clipPath: "inset(100% 0 0 0)" }} animate={{ clipPath: "inset(0% 0 0 0)" }} transition={{ duration: .78, delay: .12, ease: easePremium }}>
-                  <img src="/companies/sama-cover.webp" alt="" aria-hidden="true" />
-                  <figcaption>{companies[0].name[locale]}<small>{companies[0].descriptor[locale]}</small></figcaption>
+                  <img src={showcaseImage(heroCompanies[0])} alt="" aria-hidden="true" />
+                  <figcaption>{heroCompanies[0].name[locale]}<small>{heroCompanies[0].descriptor[locale]}</small></figcaption>
                 </motion.figure>
                 <motion.figure className="hero-shot hero-shot-b" initial={reducedMotion ? false : { clipPath: "inset(0 0 100% 0)" }} animate={{ clipPath: "inset(0 0 0% 0)" }} transition={{ duration: .72, delay: .22, ease: easePremium }}>
-                  <img src="/companies/hood-cover.webp" alt="" aria-hidden="true" />
-                  <figcaption>{companies[2].name[locale]}<small>{companies[2].descriptor[locale]}</small></figcaption>
+                  <img src={showcaseImage(heroCompanies[1])} alt="" aria-hidden="true" />
+                  <figcaption>{heroCompanies[1].name[locale]}<small>{heroCompanies[1].descriptor[locale]}</small></figcaption>
                 </motion.figure>
                 <motion.figure className="hero-shot hero-shot-c" initial={reducedMotion ? false : { clipPath: "inset(0 100% 0 0)" }} animate={{ clipPath: "inset(0 0% 0 0)" }} transition={{ duration: .72, delay: .3, ease: easePremium }}>
-                  <img src="/companies/leaf-cover.webp" alt="" aria-hidden="true" />
-                  <figcaption>{companies[5].name[locale]}<small>{companies[5].descriptor[locale]}</small></figcaption>
+                  <img src={showcaseImage(heroCompanies[2])} alt="" aria-hidden="true" />
+                  <figcaption>{heroCompanies[2].name[locale]}<small>{heroCompanies[2].descriptor[locale]}</small></figcaption>
                 </motion.figure>
                 <motion.div className="hero-gallery-seal" initial={reducedMotion ? false : { opacity: 0, scale: .9 }} animate={{ opacity: 1, scale: 1 }} transition={{ ...motionTokens.panel, delay: .4 }}><BrandMark /><span>{copy.promise}</span></motion.div>
                 <div className="hero-gallery-count"><strong>{isArabic ? "منظومة" : "One system"}</strong><small>{isArabic ? "خبرات مترابطة" : "Connected disciplines"}</small></div>
@@ -704,11 +715,25 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
                     transition={motionTokens.reveal}
                   >
                     <motion.div className="chapter-media" whileHover={reducedMotion ? undefined : { y: -5 }} transition={motionTokens.micro}>
-                      <img src={company.cover} alt={company.imageAlt[locale]} loading={index < 2 ? "eager" : "lazy"} />
+                      <img src={showcaseImage(company)} alt={company.imageAlt[locale]} loading={index < 2 ? "eager" : "lazy"} />
                       <span className="chapter-media-overlay" />
                       <span className={`chapter-logo company-logo-${company.logoTone}`}><img src={company.logo} alt={`${company.legalName[locale]} logo`} loading="lazy" /></span>
                       <span className="chapter-stage">{company.stage[locale]}</span>
                     </motion.div>
+                    {company.gallery && company.gallery.length > 1 && (
+                      <div className="chapter-thumbs">
+                        {company.gallery.slice(1, 4).map((src) => (
+                          <button
+                            type="button"
+                            key={src}
+                            aria-label={`${company.legalName[locale]} — ${copy.workGallery}`}
+                            onClick={(event) => openCompany(company, event.currentTarget)}
+                          >
+                            <img src={src} alt="" aria-hidden="true" loading="lazy" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     <div className="chapter-copy">
                       <p className="chapter-index"><span>{stepNumber(index)}</span> / {companyTotal}</p>
                       <p className="chapter-descriptor">{company.descriptor[locale]}</p>
@@ -890,12 +915,12 @@ export default function AlRiamSite({ locale }: { locale: Locale }) {
                   <p className="company-stage">{activeCompany.stage[locale]}</p>
                   <h2 id="company-dialog-title">{activeCompany.legalName[locale]}</h2>
                   <p className="sheet-summary">{activeCompany.summary[locale]}</p>
-                  <h3>{copy.services}</h3>
-                  <ul>{activeCompany.services[locale].map((service) => <li key={service}><Check size={16} aria-hidden="true" />{service}</li>)}</ul>
                   {activeCompany.gallery?.length ? <>
                     <h3>{copy.workGallery}</h3>
                     <div className="sheet-gallery">{activeCompany.gallery.map((src) => <img src={src} alt={activeCompany.imageAlt[locale]} loading="lazy" key={src} />)}</div>
                   </> : null}
+                  <h3>{copy.services}</h3>
+                  <ul>{activeCompany.services[locale].map((service) => <li key={service}><Check size={16} aria-hidden="true" />{service}</li>)}</ul>
                   <button className="sheet-request" type="button" onClick={() => prefillCompanyRequest(activeCompany.id)}><MessageCircle size={18} aria-hidden="true" />{copy.requestCompany}</button>
                   <div className="sheet-links">
                     {activeCompany.socials.length > 0 && <div><span>{copy.officialAccounts}</span><nav aria-label={copy.officialAccounts}>{activeCompany.socials.map((social) => <a href={social.url} target="_blank" rel="noreferrer" key={`${activeCompany.id}-${social.platform}`} aria-label={`${activeCompany.name[locale]} ${social.platform}`}><SocialIcon platform={social.platform} /></a>)}</nav></div>}

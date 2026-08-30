@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ActionProvider } from "../actions";
-import { sections } from "../AdminShell";
+import { sections } from "../nav";
 import {
   getAssignableMembers, getAudit, getCompanies, getContacts, getContent, getDashboard,
   getLeads, getMedia, getProjects, getReleases, getTeam,

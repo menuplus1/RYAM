@@ -57,6 +57,7 @@ const labels = {
 export default function PwaClient({ locale }: { locale: Locale }) {
   const copy = labels[locale];
   const workboxRef = useRef<Workbox | null>(null);
+  const updateRequestedRef = useRef(false);
   const installTriggerRef = useRef<HTMLButtonElement>(null);
   const instructionsButtonRef = useRef<HTMLButtonElement>(null);
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
@@ -115,7 +116,13 @@ export default function PwaClient({ locale }: { locale: Locale }) {
       const workbox = new Workbox("/sw.js", { scope: "/" });
       workboxRef.current = workbox;
       workbox.addEventListener("waiting", () => setUpdateReady(true));
-      workbox.addEventListener("controlling", () => window.location.reload());
+      // Only reload when the visitor actually asked for the update. The worker
+      // is built with clientsClaim, so a fresh deploy takes control on its own —
+      // reloading on every "controlling" event yanked readers back to the top of
+      // the page mid-scroll.
+      workbox.addEventListener("controlling", () => {
+        if (updateRequestedRef.current) window.location.reload();
+      });
       const register = () => void workbox.register().catch(() => undefined);
       if (document.readyState === "complete") register();
       else window.addEventListener("load", register, { once: true });
@@ -166,6 +173,7 @@ export default function PwaClient({ locale }: { locale: Locale }) {
   };
 
   const applyUpdate = () => {
+    updateRequestedRef.current = true;
     workboxRef.current?.messageSkipWaiting();
   };
 

@@ -7,20 +7,22 @@ import {
   Menu, Rocket, ScrollText, Settings, Users, UsersRound, X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { sections, type SectionId } from "./nav";
+import type { LucideIcon } from "lucide-react";
 
-export const sections = [
-  { id: "overview", label: "نظرة عامة", icon: GaugeCircle },
-  { id: "companies", label: "الشركات", icon: Building2, group: "الموقع والمحتوى" },
-  { id: "content", label: "المحتوى والرحلة", icon: FileText },
-  { id: "media", label: "مكتبة الوسائط", icon: ImageIcon },
-  { id: "crm", label: "الطلبات", icon: ClipboardList, group: "العملاء والتنفيذ" },
-  { id: "clients", label: "العملاء", icon: UsersRound },
-  { id: "projects", label: "المشاريع", icon: Rocket },
-  { id: "team", label: "الفريق والصلاحيات", icon: Users, group: "النظام" },
-  { id: "releases", label: "الإصدارات والنشر", icon: Rocket },
-  { id: "settings", label: "الإعدادات", icon: Settings },
-  { id: "audit", label: "سجل التدقيق", icon: ScrollText },
-] as const;
+const icons: Record<SectionId, LucideIcon> = {
+  overview: GaugeCircle,
+  companies: Building2,
+  content: FileText,
+  media: ImageIcon,
+  crm: ClipboardList,
+  clients: UsersRound,
+  projects: Rocket,
+  team: Users,
+  releases: Rocket,
+  settings: Settings,
+  audit: ScrollText,
+};
 
 type Notification = { id: string; title: string; path: string | null; unread: boolean };
 
@@ -69,8 +71,8 @@ export default function AdminShell({
 
         <nav>
           {sections.map((section) => {
-            const Icon = section.icon;
-            const groupLabel = "group" in section && section.group !== lastGroup ? section.group : null;
+            const Icon = icons[section.id];
+            const groupLabel = section.group && section.group !== lastGroup ? section.group : null;
             if (groupLabel) lastGroup = groupLabel;
             return (
               <div key={section.id}>
